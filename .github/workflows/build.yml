@@ -1,0 +1,295 @@
+name: Build XanMod APK repository
+
+on:
+  schedule:
+    # Daily at 03:00 UTC; builds only when a new mainline stable tag exists.
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'XanMod tag to build (empty = latest mainline stable)'
+        required: false
+        default: ''
+      force:
+        description: 'Rebuild even if the GitHub Release already exists'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xanmod-apk-build
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_PROJECT: xanmod%2Flinux
+
+jobs:
+  resolve:
+    name: Resolve upstream version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      should_build: ${{ steps.resolve.outputs.should_build }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Detect latest XanMod tag
+        id: resolve
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          FORCE: ${{ inputs.force }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if [ -n "${INPUT_VERSION}" ]; then
+            tag="${INPUT_VERSION}"
+          else
+            tag="$(sh scripts/detect-upstream.sh)"
+          fi
+          if ! printf '%s\n' "$tag" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-xanmod[0-9]+$'; then
+            echo "::error::Invalid XanMod tag: $tag"
+            exit 1
+          fi
+          echo "Resolved XanMod tag: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          if [ "${FORCE:-false}" = "true" ]; then
+            echo "Force rebuild requested."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          elif gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; nothing to do."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "New version: $tag"
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  prepare:
+    name: Prepare config and APKBUILD
+    needs: resolve
+    if: needs.resolve.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Generate kernel configs and update APKBUILD
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          set -eu
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            -e TAG \
+            alpine:edge sh -c '
+              set -eu
+              apk add --no-cache bash curl ca-certificates tar bzip2 make \
+                build-base flex bison bc perl python3 clang lld llvm \
+                gmp-dev mpc1-dev mpfr-dev diffutils findutils grep sed mawk >/dev/null
+              sh /workspace/scripts/prepare-version.sh "$TAG"
+            '
+          sudo chown -R "$(id -u):$(id -g)" kernel
+          git status --short
+
+      - name: Upload prepared files
+        uses: actions/upload-artifact@v7
+        with:
+          name: prepared-kernel
+          path: |
+            kernel/APKBUILD
+            kernel/x64v1.config
+            kernel/x64v2.config
+            kernel/x64v3.config
+          if-no-files-found: error
+          retention-days: 3
+
+  build:
+    name: Build ${{ matrix.flavor }}
+    needs: [resolve, prepare]
+    if: needs.resolve.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [x64v3, x64v2, x64v1]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/share/swift /usr/local/lib/android \
+            /opt/ghc /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go \
+            /usr/local/share/boost /usr/lib/google-cloud-sdk 2>/dev/null || true
+          df -h /
+
+      - name: Download prepared kernel files
+        uses: actions/download-artifact@v8
+        with:
+          name: prepared-kernel
+          path: kernel
+
+      - name: Build ${{ matrix.flavor }} APK
+        env:
+          FLAVOR: ${{ matrix.flavor }}
+          ABUILD_PRIVATE_KEY: ${{ secrets.ABUILD_PRIVATE_KEY }}
+        run: |
+          set -eu
+          if [ -z "${ABUILD_PRIVATE_KEY:-}" ]; then
+            echo "::error::Repository secret ABUILD_PRIVATE_KEY is not set. See README.md."
+            exit 1
+          fi
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -e FLAVOR \
+            -e ABUILD_PRIVATE_KEY \
+            alpine:edge sh /workspace/scripts/build-variant.sh
+          sudo chown -R "$(id -u):$(id -g)" out
+          ls -lh "out/$FLAVOR"
+
+      - name: Upload ${{ matrix.flavor }} APK artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-${{ matrix.flavor }}
+          path: out/${{ matrix.flavor }}/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish release and repository
+    needs: [resolve, prepare, build]
+    if: needs.resolve.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Download built APKs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: apk-*
+          path: incoming
+          merge-multiple: true
+
+      - name: Download prepared kernel files
+        uses: actions/download-artifact@v8
+        with:
+          name: prepared-kernel
+          path: prepared
+
+      - name: Generate and sign APK repository
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          ABUILD_PRIVATE_KEY: ${{ secrets.ABUILD_PRIVATE_KEY }}
+        run: |
+          set -eu
+          if [ -z "${ABUILD_PRIVATE_KEY:-}" ]; then
+            echo "::error::Repository secret ABUILD_PRIVATE_KEY is not set. See README.md."
+            exit 1
+          fi
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -e ABUILD_PRIVATE_KEY \
+            alpine:edge sh /workspace/scripts/publish-repo.sh
+          sudo chown -R "$(id -u):$(id -g)" site
+          find site -maxdepth 3 -type f -printf '%P\n' | sort
+
+      - name: Prepare release assets
+        run: |
+          set -eu
+          tar -czf alpine-xanmod-apk-repo.tar.gz -C site x86_64 keys index.html
+          (cd site && find x86_64 keys index.html -type f -print0 \
+            | sort -z | xargs -0 sha256sum) > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Create or update GitHub Release
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          assets=(
+            site/x86_64/*.apk
+            site/x86_64/APKINDEX.tar.gz
+            site/keys/alpine-xanmod.rsa.pub
+            SHA256SUMS
+            alpine-xanmod-apk-repo.tar.gz
+          )
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            notes="Alpine edge VM (virt) APK repository for XanMod ${TAG}.
+
+          Packages: linux-xanmod-x64v3, linux-xanmod-x64v2, linux-xanmod-x64v1 and their -dev packages.
+          Built from Alpine's virt.x86_64.config with XanMod performance settings for KVM/QEMU/cloud guests.
+
+          See the repository README for GitHub Pages repository setup and Alpine installation instructions."
+            gh release create "$TAG" "${assets[@]}" \
+              --title "XanMod ${TAG} for Alpine" \
+              --notes "$notes" \
+              --repo "$GITHUB_REPOSITORY"
+          fi
+
+      - name: Commit updated APKBUILD and configs
+        run: |
+          set -eu
+          cp prepared/APKBUILD kernel/APKBUILD
+          cp prepared/x64v1.config prepared/x64v2.config prepared/x64v3.config kernel/
+          if git diff --quiet -- kernel; then
+            echo "No packaging file changes to commit."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add kernel/APKBUILD kernel/x64v1.config kernel/x64v2.config kernel/x64v3.config
+            git commit -m "kernel: update to ${{ needs.resolve.outputs.tag }}"
+            git push origin "HEAD:${{ github.event.repository.default_branch }}"
+          fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: pages-site
+          path: site
+          if-no-files-found: error
+          retention-days: 3
+
+  pages:
+    name: Deploy APK repository to GitHub Pages
+    needs: [resolve, publish]
+    if: needs.resolve.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download Pages site
+        uses: actions/download-artifact@v8
+        with:
+          name: pages-site
+          path: site
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

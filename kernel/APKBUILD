@@ -1,0 +1,189 @@
+# Maintainer: xtlspace <xtlspace@gmail.com>
+
+# Build one ISA level per invocation, e.g.:
+#   FLAVOR=x64v3 abuild
+# Defaults to x64v3.
+_flavor=${FLAVOR:-x64v3}
+case "$_flavor" in
+	x64v1|x64v2|x64v3) ;;
+	*) echo "Unsupported FLAVOR: $_flavor (expected x64v1, x64v2 or x64v3)" >&2; exit 1 ;;
+esac
+
+pkgname=linux-xanmod-$_flavor
+pkgver=7.3.9
+_xanmod=1
+# Map XanMod's -xanmodN suffix to Alpine's pkgrel so that xanmod2 upgrades
+# xanmod1 even when the upstream kernel version is unchanged.
+pkgrel=$_xanmod
+pkgdesc="XanMod kernel ($_flavor) for Alpine Linux"
+url="https://xanmod.org/"
+arch="x86_64"
+license="GPL-2.0-only"
+depends="initramfs-generator"
+_depends_dev="perl gmp-dev mpc1-dev mpfr-dev elfutils-dev bash flex bison zstd"
+makedepends="$_depends_dev sed installkernel bc linux-headers
+	openssl-dev>3 mawk diffutils elfutils findutils grep zstd pahole
+	python3 gcc>=13.1.1_git20230624 bpftool clang lld llvm bzip2"
+options="!strip !check"
+source="linux-${pkgver}-xanmod${_xanmod}.tar.bz2::https://gitlab.com/xanmod/linux/-/archive/${pkgver}-xanmod${_xanmod}/linux-${pkgver}-xanmod${_xanmod}.tar.bz2
+	x64v1.config
+	x64v2.config
+	x64v3.config
+	"
+subpackages="$pkgname-dev:_dev"
+builddir="$srcdir/linux-${pkgver}-xanmod${_xanmod}"
+_builddir="$srcdir/build-${_flavor}"
+
+set_kbuild_timestamp() {
+	# KBUILD_BUILD_TIMESTAMP needs to be parsable by busybox date
+	export KBUILD_BUILD_TIMESTAMP="$(date '+%Y-%m-%d %H:%M:%S' -u${SOURCE_DATE_EPOCH:+d @$SOURCE_DATE_EPOCH})"
+}
+
+prepare() {
+	# GitLab tag archives use linux-<tag>/ as the top-level directory.
+	# Local tarballs may contain a commit hash in the directory name.
+	local d
+	if [ ! -d "$builddir" ]; then
+		for d in "$srcdir"/linux-"$pkgver"-xanmod"$_xanmod"-*; do
+			if [ -d "$d" ]; then
+				mv "$d" "$builddir"
+				break
+			fi
+		done
+	fi
+	default_prepare
+	# We supply the complete localversion from the out-of-tree build directory.
+	rm -f "$builddir"/localversion*
+	_prepareconfig
+}
+
+_prepareconfig() {
+	mkdir -p "$_builddir"
+	printf '%s\n' "-xanmod${_xanmod}-${_flavor}" > "$_builddir"/localversion-xanmod
+	cp "$srcdir"/"${_flavor}".config "$_builddir"/.config
+	msg "Configuring $_flavor kernel"
+	make -C "$builddir" \
+		O="$_builddir" \
+		ARCH=x86_64 \
+		LLVM=1 \
+		CC=clang \
+		olddefconfig
+
+	# Use a recognizable organization in the generated module signing cert.
+	mkdir -p "$_builddir"/certs
+	sed -e 's/#O = Unspecified company/O = Alpine XanMod/' \
+		"$builddir"/certs/default_x509.genkey \
+		> "$_builddir"/certs/x509.genkey
+}
+
+build() {
+	unset LDFLAGS CFLAGS CPPFLAGS CXXFLAGS
+	set_kbuild_timestamp
+	_prepareconfig
+	cd "$_builddir"
+
+	make ARCH=x86_64 \
+		LLVM=1 \
+		CC=clang \
+		AWK="${AWK:-mawk}" \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1))-AlpineXanMod"
+
+	if grep -q '^CONFIG_DEBUG_INFO_BTF=y' .config; then
+		bpftool btf dump file vmlinux format c > vmlinux.h
+	fi
+}
+
+_package() {
+	local _buildflavor="$1" _outdir="$2"
+	set_kbuild_timestamp
+
+	cd "$_builddir"
+	local _abi_release="$(make -s ARCH=x86_64 LLVM=1 CC=clang kernelrelease)"
+	# modules_install seems to regenerate a defective Modules.symvers on some
+	# architectures; preserve the build-time copy.
+	cp Module.symvers Module.symvers.backup
+
+	mkdir -p "$_outdir"/boot "$_outdir"/lib/modules
+
+	make modules_install install \
+		ARCH=x86_64 \
+		LLVM=1 \
+		CC=clang \
+		INSTALL_MOD_PATH="$_outdir" \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_PATH="$_outdir"/boot
+
+	cp Module.symvers.backup Module.symvers
+
+	rm -f "$_outdir"/lib/modules/"$_abi_release"/build \
+		"$_outdir"/lib/modules/"$_abi_release"/source
+	rm -rf "$_outdir"/lib/firmware
+
+	install -D -m644 include/config/kernel.release \
+		"$_outdir"/usr/share/kernel/"$_buildflavor"/kernel.release
+
+	ln -sf /boot/vmlinuz-"$_buildflavor" \
+		"$_outdir"/lib/modules/"$_abi_release"/vmlinuz
+}
+
+package() {
+	depends="$depends linux-firmware-any"
+	_package "$_flavor" "$pkgdir"
+}
+
+_dev() {
+	set_kbuild_timestamp
+	local _abi_release="$(cd "$_builddir" && make -s ARCH=x86_64 LLVM=1 CC=clang kernelrelease)"
+	local _karch=x86
+	pkgdesc="Headers and script for third party modules for $_flavor kernel"
+	depends="$_depends_dev"
+	local dir="$subpkgdir"/usr/src/linux-headers-"$_abi_release"
+
+	mkdir -p "$dir"
+	cp -a "$_builddir"/.config "$_builddir"/localversion-xanmod "$dir"/
+	install -D -t "$dir"/certs "$_builddir"/certs/signing_key.x509 || :
+
+	if grep -q '^CONFIG_DEBUG_INFO_BTF=y' "$_builddir"/.config; then
+		install -Dm644 "$_builddir"/vmlinux.h -t "$dir"/
+	fi
+
+	make -C "$builddir" \
+		O="$dir" \
+		ARCH=x86_64 \
+		LLVM=1 \
+		CC=clang \
+		AWK="${AWK:-mawk}" \
+		prepare modules_prepare scripts
+
+	rm "$dir"/Makefile "$dir"/source
+
+	cd "$builddir"
+	find . -path './include/*' -prune \
+		-o -path './scripts/*' -prune -o -type f \
+		\( -name 'Makefile*' -o -name 'Kconfig*' -o -name 'Kbuild*' -o \
+		   -name '*.sh' -o -name '*.pl' -o -name '*.lds' -o -name 'Platform' \) \
+		-print | cpio -pdm "$dir"
+
+	cp -a scripts include "$dir"
+
+	find "arch/$_karch" "tools/include" "tools/arch/$_karch" -type f -path '*/include/*' \
+		-print | cpio -pdm "$dir"
+
+	install -Dm644 "$_builddir"/Module.symvers "$dir"/Module.symvers
+
+	msg "Removing documentation..."
+	rm -r "$dir"/Documentation
+	sed -i -e '/Documentation/d' "$dir"/Kconfig
+	find "$dir" -type f \( -name '*.o' -o -name '*.cmd' \) -exec rm -v -- {} +
+
+	mkdir -p "$subpkgdir"/lib/modules/"$_abi_release"
+	ln -sf /usr/src/linux-headers-"$_abi_release" \
+		"$subpkgdir"/lib/modules/"$_abi_release"/build
+}
+
+sha512sums="
+ef5b2f283f025f2e842af6a95103c8b23e5ec8dfaf0d186afa0b53d39c87c17a295a6bd96a43e4d89020025d815adca324164843b0da155b852481da6849f35c  linux-7.3.9-xanmod1.tar.bz2
+14323380f548a1db6f9f52418ca6d6683e7a7764b8ff430e670730c0ee57381f309203a7f76cf2636bed3dce798e8579ccab0728415c6142a076fe39f27351bb  x64v1.config
+c5bab60a0779792c98e734148a06a812cbe01c23ccdd0d7ea476ceb977420efd7b0311e94243424feddc4cdde2568147cdd2c781d2d58f28b60cb48c0e4227b2  x64v2.config
+137005ce4d0eabbf1f082b4b3aa2a3d9bc0ca6d7ab24ed7da35a0d960d462c276857ada42feb4fa3bef1b66e59c8ca15e72bdc012bdc2cab5d64c3f2f5a133b9  x64v3.config
+"

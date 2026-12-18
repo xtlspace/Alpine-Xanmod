@@ -1,0 +1,17 @@
+.build/
+.work/
+.secrets/
+*.tar.bz2
+*.apk
+kernel/src/
+kernel/pkg/
+kernel/tmp/
+kernel/.abuild/
+out/
+incoming/
+site/
+repo/
+alpine-xanmod-apk-repo.tar.gz
+SHA256SUMS
+__pycache__/
+*.pyc
