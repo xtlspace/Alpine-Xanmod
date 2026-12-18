@@ -30,7 +30,7 @@ apk add --no-cache \
 	openssl openssl-dev zstd python3 bash mawk diffutils findutils grep sed \
 	elfutils elfutils-dev linux-headers bpftool kmod tar xz bzip2 \
 	gmp-dev mpc1-dev mpfr-dev patch git flex bison ca-certificates \
-	installkernel >/dev/null
+	installkernel mkinitfs >/dev/null
 
 # Dedicated non-root abuild user.
 if ! id builder >/dev/null 2>&1; then
