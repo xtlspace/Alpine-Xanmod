@@ -40,6 +40,7 @@ fi
 mkdir -p /home/builder/.abuild /home/builder/.cache/abuild /etc/apk/keys
 printf '%s' "$ABUILD_PRIVATE_KEY" | base64 -d > /home/builder/.abuild/alpine-xanmod.rsa
 chmod 600 /home/builder/.abuild/alpine-xanmod.rsa
+cp "$workspace/keys/alpine-xanmod.rsa.pub" /home/builder/.abuild/alpine-xanmod.rsa.pub
 cp "$workspace/keys/alpine-xanmod.rsa.pub" /etc/apk/keys/alpine-xanmod.rsa.pub
 
 # Copy the prepared APKBUILD and configs into a writable build directory.

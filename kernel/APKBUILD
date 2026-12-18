@@ -15,7 +15,7 @@ _xanmod=1
 # Map XanMod's -xanmodN suffix to Alpine's pkgrel so that xanmod2 upgrades
 # xanmod1 even when the upstream kernel version is unchanged.
 pkgrel=$_xanmod
-pkgdesc="XanMod kernel ($_flavor) for Alpine Linux"
+pkgdesc="XanMod VM-oriented kernel ($_flavor) for Alpine Linux"
 url="https://xanmod.org/"
 arch="x86_64"
 license="GPL-2.0-only"
