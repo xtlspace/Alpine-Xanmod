@@ -365,88 +365,23 @@ update_extlinux_boot() {
 	info "extlinux default is now LABEL $level (vmlinuz-$level)"
 }
 
-find_grub_target_path() {
-	cfg="$1"
-	target="$2"
-	awk -v target="$target" '
-		function join_path(n,   i, p) {
-			p = ""
-			for (i = 0; i < n; i++) {
-				if (i > 0)
-					p = p ">"
-				p = p sub_idx[i]
-			}
-			return p
-		}
-		BEGIN {
-			brace_depth = 0
-			menu_level = 0
-			target_path = ""
-			cur_entry_path = ""
-		}
-		{
-			raw = $0
-			clean = raw
-			# Ignore ${var} expansions when counting braces.
-			gsub(/\$\{[^}]*\}/, "", clean)
-
-			if (raw ~ /^[[:space:]]*(menuentry|submenu)[[:space:]]/) {
-				is_sub = (raw ~ /^[[:space:]]*submenu[[:space:]]/)
-				if (is_sub) {
-					sub_idx[menu_level] = sub_cnt[menu_level]
-					sub_cnt[menu_level]++
-					block_type[brace_depth] = "submenu"
-					menu_level++
-					sub_cnt[menu_level] = 0
-				} else {
-					entry_idx = sub_cnt[menu_level]
-					sub_cnt[menu_level]++
-					cur_entry_path = join_path(menu_level)
-					if (menu_level > 0)
-						cur_entry_path = cur_entry_path ">"
-					cur_entry_path = cur_entry_path entry_idx
-					block_type[brace_depth] = "menuentry"
-				}
-			}
-
-			if (cur_entry_path != "" &&
-			    raw ~ /^[[:space:]]*(linux|linuxefi|linux16)[[:space:]]/ &&
-			    index(raw, target) > 0) {
-				target_path = cur_entry_path
-			}
-
-			opens = gsub(/\{/, "{", clean)
-			closes = gsub(/\}/, "}", clean)
-			for (i = 0; i < opens; i++) {
-				if (block_type[brace_depth] == "")
-					block_type[brace_depth] = "other"
-				brace_depth++
-			}
-			for (i = 0; i < closes; i++) {
-				if (brace_depth > 0) {
-					brace_depth--
-					if (block_type[brace_depth] == "submenu" && menu_level > 0)
-						menu_level--
-					if (block_type[brace_depth] == "menuentry")
-						cur_entry_path = ""
-					block_type[brace_depth] = ""
-				}
-			}
-		}
-		END {
-			if (target_path != "")
-				print target_path
-		}
-	' "$cfg"
+set_grub_value() {
+	file="$1"
+	key="$2"
+	value="$3"
+	if grep -q "^[[:space:]]*${key}=" "$file"; then
+		sed -i "s|^[[:space:]]*${key}=.*|${key}=\"${value}\"|" "$file"
+	else
+		printf '\n%s="%s"\n' "$key" "$value" >> "$file"
+	fi
 }
 
-set_grub_default() {
-	file="$1"
-	value="$2"
-	if grep -q '^[[:space:]]*GRUB_DEFAULT=' "$file"; then
-		sed -i "s|^[[:space:]]*GRUB_DEFAULT=.*|GRUB_DEFAULT=\"${value}\"|" "$file"
-	else
-		printf '\nGRUB_DEFAULT="%s"\n' "$value" >> "$file"
+restore_grub_config() {
+	if [ -n "${grub_default_backup:-}" ] && [ -f "$grub_default_backup" ]; then
+		cp -p "$grub_default_backup" /etc/default/grub
+	fi
+	if [ -n "${grub_cfg_backup:-}" ] && [ -f "$grub_cfg_backup" ]; then
+		cp -p "$grub_cfg_backup" "$grub_cfg"
 	fi
 }
 
@@ -454,6 +389,10 @@ update_grub_boot() {
 	level="$1"
 	command -v grub-mkconfig >/dev/null 2>&1 || die "grub-mkconfig command not found"
 	[ -f /etc/default/grub ] || die "/etc/default/grub not found"
+
+	if ! grep -qs 'GRUB_TOP_LEVEL' /etc/grub.d/10_linux /usr/sbin/grub-mkconfig /usr/bin/grub-mkconfig; then
+		die "this GRUB installation does not support GRUB_TOP_LEVEL; update GRUB or set the default entry manually"
+	fi
 
 	grub_cfg=""
 	for candidate in /boot/grub/grub.cfg /boot/grub2/grub.cfg; do
@@ -464,37 +403,71 @@ update_grub_boot() {
 	done
 	[ -n "$grub_cfg" ] || die "GRUB configuration (grub.cfg) not found"
 
-	tmp_cfg="$TMP_DIR/grub.cfg.candidate"
-	info "Generating temporary GRUB configuration"
-	grub-mkconfig -o "$tmp_cfg" >/dev/null 2>&1 || die "grub-mkconfig failed"
-
-	target_path="$(find_grub_target_path "$tmp_cfg" "vmlinuz-${level}")"
-	if [ -z "$target_path" ]; then
-		die "grub-mkconfig did not detect /boot/vmlinuz-${level}; refusing to change boot config"
-	fi
-	info "Found GRUB entry path for vmlinuz-${level}: $target_path"
-
 	backup_file /etc/default/grub
 	grub_default_backup="$LAST_BACKUP"
 	backup_file "$grub_cfg"
 	grub_cfg_backup="$LAST_BACKUP"
 
-	set_grub_default /etc/default/grub "$target_path"
+	set_grub_value /etc/default/grub GRUB_TOP_LEVEL "/boot/vmlinuz-${level}"
+	set_grub_value /etc/default/grub GRUB_DEFAULT "0"
+
+	grub_out="$TMP_DIR/grub-mkconfig.out"
+	grub_err="$TMP_DIR/grub-mkconfig.err"
 	info "Regenerating $grub_cfg"
-	if ! grub-mkconfig -o "$grub_cfg" >/dev/null 2>&1; then
-		# Restore previous boot files if regeneration fails.
-		[ -n "$grub_default_backup" ] && cp -p "$grub_default_backup" /etc/default/grub
-		[ -n "$grub_cfg_backup" ] && cp -p "$grub_cfg_backup" "$grub_cfg"
-		die "grub-mkconfig failed while writing $grub_cfg"
+	if ! grub-mkconfig -o "$grub_cfg" >"$grub_out" 2>"$grub_err"; then
+		restore_grub_config
+		tail -n 30 "$grub_err" >&2 || true
+		die "grub-mkconfig failed while writing $grub_cfg; previous configuration restored"
 	fi
 
-	actual_path="$(find_grub_target_path "$grub_cfg" "vmlinuz-${level}")"
-	if [ "$actual_path" != "$target_path" ]; then
-		[ -n "$grub_default_backup" ] && cp -p "$grub_default_backup" /etc/default/grub
-		[ -n "$grub_cfg_backup" ] && cp -p "$grub_cfg_backup" "$grub_cfg"
-		die "GRUB default entry verification failed (got '$actual_path', expected '$target_path'); previous config restored"
+	if ! grep -q "vmlinuz-${level}" "$grub_cfg"; then
+		restore_grub_config
+		tail -n 30 "$grub_err" >&2 || true
+		die "grub-mkconfig did not generate an entry for /boot/vmlinuz-${level}; previous configuration restored"
 	fi
-	info "GRUB default is now entry $target_path (vmlinuz-${level})"
+
+	if ! awk -v target="vmlinuz-${level}" '
+		/^[[:space:]]*(linux|linuxefi|linux16)[[:space:]]/ {
+			if (index($0, target) > 0)
+				ok = 1
+			exit
+		}
+		END {
+			exit (ok ? 0 : 1)
+		}
+	' "$grub_cfg"; then
+		restore_grub_config
+		die "the first GRUB Linux entry does not use vmlinuz-${level}; previous configuration restored"
+	fi
+
+	info "GRUB default is now vmlinuz-${level} (GRUB_TOP_LEVEL, GRUB_DEFAULT=0)"
+}
+
+check_disk_space() {
+	root_avail="$(df -Pk / | awk 'NR==2 {print $4}')"
+	case "$root_avail" in
+		''|*[!0-9]*) ;;
+		*)
+			root_need=204800
+			[ "$WITH_DEV" -eq 1 ] && root_need=307200
+			if [ "$root_avail" -lt "$root_need" ]; then
+				die "not enough free space on /: ${root_avail} KiB available, need at least ${root_need} KiB"
+			fi
+			;;
+	esac
+	if [ -d /boot ]; then
+		boot_avail="$(df -Pk /boot | awk 'NR==2 {print $4}')"
+		case "$boot_avail" in
+			''|*[!0-9]*) ;;
+			*)
+				boot_need=81920
+				[ "$WITH_DEV" -eq 1 ] && boot_need=122880
+				if [ "$boot_avail" -lt "$boot_need" ]; then
+					die "not enough free space on /boot: ${boot_avail} KiB available, need at least ${boot_need} KiB"
+				fi
+				;;
+		esac
+	fi
 }
 
 manual_bootloader_help() {
@@ -503,9 +476,9 @@ manual_bootloader_help() {
 Manual bootloader setup:
   extlinux: set "default=${level}" in /etc/update-extlinux.conf, then run:
     update-extlinux
-  GRUB: set GRUB_DEFAULT in /etc/default/grub to the entry for vmlinuz-${level},
-    then run:
-    grub-mkconfig -o /boot/grub/grub.cfg
+  GRUB: set these in /etc/default/grub, then run grub-mkconfig -o /boot/grub/grub.cfg:
+    GRUB_TOP_LEVEL="/boot/vmlinuz-${level}"
+    GRUB_DEFAULT="0"
 EOF
 }
 
@@ -515,6 +488,7 @@ info "Detected CPU level: $level"
 if [ "$DRY_RUN" -eq 0 ]; then
 	[ "$(id -u)" -eq 0 ] || die "this script must be run as root"
 	command -v apk >/dev/null 2>&1 || die "apk command not found; run this script on Alpine Linux"
+	check_disk_space
 fi
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/xanmod-install.XXXXXX")"

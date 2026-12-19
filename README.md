@@ -4,11 +4,14 @@
 每周检查上游新版本、在 Alpine 容器中构建三套 x86-64 微架构变体，发布为可被 `apk`
 直接使用的本地/在线 APK 仓库。
 
-> 当前为 **无头 KVM/QEMU + virtio 专用裁剪版**：以 Alpine 官方 `virt.x86_64.config`
-> 为基础，移除了与 virt 无关的 XanMod 补丁，并关闭图形/音频/USB/输入设备/
-> 物理网卡与无线驱动、全部 DEBUG_INFO/DWARF/BTF，以及大部分防火墙与文件系统扩展。
-> 仅保留 virtio 与最小 QEMU 兼容驱动（`e1000`/`e1000e`、`ata_piix`、`BLK_DEV_SR`、
-> `ISO9660_FS`）。**不适用于裸机**。
+> 内核对功能的取舍：**以 Alpine 官方 `virt.x86_64.config` 为基础，保留 virt 配置的
+> 全部功能**（包括 DRM/声音/USB/完整文件系统/netfilter/KVM 等），并在其上加入选中的
+> XanMod 性能优化项和显式 quota 支持；仅关闭 `DEBUG_INFO`/DWARF/BTF。
+> 仍不建议用于在裸机上替代完整发行版内核。
+
+> 说明：r11 曾过度裁剪 virt 功能（关闭 F2FS 等文件系统导致 `CONFIG_QUOTA` 丢失，
+> 使带 `prjquota` 的 ext4 根分区只能只读挂载）；r12 已恢复完整 virt 功能并显式启用
+> `QUOTA` / `QFMT_V2` / `QUOTA_TREE`，修复该回归。
 
 ## 构建产物
 
@@ -23,10 +26,9 @@
 | `linux-xanmod-x64v2-dev` | x64v2 内核头文件与模块构建环境 |
 | `linux-xanmod-x64v1-dev` | x64v1 内核头文件与模块构建环境 |
 
-内核版本示例：`7.3.9-xanmod1-x64v3`。APK 包版本为 `7.3.9-r11`
+内核版本示例：`7.3.9-xanmod1-x64v3`。APK 包版本为 `7.3.9-r12`
 （`pkgrel = _xanmod * 10 + _pkgrev`：XanMod 的 `-xanmodN` 后缀保证同一内核版本的
-`xanmod2` 可升级 `xanmod1`，`_pkgrev` 用于当前裁剪配置从旧的 `r1` 升级到 `r11`）。
-安装后对应文件：
+`xanmod2` 可升级 `xanmod1`，`_pkgrev=2` 为 r12 的裁剪修复修订）。安装后对应文件：
 
 - `/boot/vmlinuz-x64v3`、`/boot/initramfs-x64v3`
 - `/boot/config-7.3.9-xanmod1-x64v3`、`/boot/System.map-7.3.9-xanmod1-x64v3`
@@ -36,12 +38,12 @@
 `-dev` 包头文件目录：`/usr/src/linux-headers-7.3.9-xanmod1-x64v3/`，并带有
 `/lib/modules/<release>/build` 符号链接（与 Alpine 官方内核包一致）。
 
-## 配置来源与裁剪内容
+## 配置来源与功能说明
 
 内核配置以仓库中的 Alpine edge `main/linux-lts/virt.x86_64.config`
 （`configs/virt.x86_64.config`）为基础，由 `scripts/generate-configs.sh`
-自动生成三份变体配置（约 **533 个模块 / 1451 个内置项**，裁剪前约 890 / 1720），
-并合入 XanMod 中仍适合 virt 的选项：
+自动生成三份变体配置（约 **888 个模块 / 1721 个内置项**，保留完整 virt 功能），
+并在其上合入以下设置：
 
 - `CONFIG_X86_64_VERSION=1/2/3`
 - 抢占与调度：`CONFIG_PREEMPT_DYNAMIC=y`、`CONFIG_PREEMPT_LAZY=y`、
@@ -51,10 +53,27 @@
   默认 `fq` qdisc
 - Alpine VM 适配：gzip 内核镜像/模块压缩、`UEVENT_HELPER`、`IKCONFIG_PROC`（`/proc/config.gz`）、
   gzip initramfs 支持、virtio/EFI stub/initramfs 等启动必需项
+- **Incus / ext4 project quota 支持**（显式启用并校验）：
+
+```text
+CONFIG_QUOTA=y
+CONFIG_QFMT_V2=y
+CONFIG_QUOTA_TREE=y
+CONFIG_QUOTA_NETLINK_INTERFACE=y
+```
+
+- **DEBUG_INFO / DWARF5 / BTF / BTF_MODULES 全部关闭**（`CONFIG_DEBUG_INFO_NONE=y`），
+  构建更快、包更小，`-dev` 包不再提供 `vmlinux.h`，也没有 `bpftool`/`pahole` 构建依赖；
+  无 bpftrace/eBPF CO-RE 类型信息
+- 完整保留 Alpine virt 配置已有的功能：DRM/FB、SOUND/SND、USB、INPUT/HID、完整文件系统
+  （ext4/xfs/btrfs/f2fs/jfs/gfs2/ocfs2/nfs/cifs 等）、完整 netfilter/nftables/iptables/
+  ebtables、KVM/KVM_INTEL/KVM_AMD、XEN/HYPER-V/VMware/VirtualBox、物理网卡/硬件传感器等
+- `kernel/APKBUILD` 不再依赖 `linux-firmware-any`，避免安装时因缺少固件提供商而意外
+  拉取整套物理固件占满磁盘；virt 场景不需要额外固件包
 
 ### 回退的 XanMod 提交
 
-`scripts/xanmod-drop.txt` 列出与无头 virt 无关的提交；`scripts/trim-xanmod.py`
+`scripts/xanmod-drop.txt` 列出与 virt 无关的 XanMod 提交；`scripts/trim-xanmod.py`
 在 `prepare` 阶段从 XanMod GitLab 拉取对应反向补丁，生成 `kernel/xanmod-trim.patch`
 （APKBUILD `prepare()` 自动正向应用）。当前回退 27 个提交：
 
@@ -70,26 +89,6 @@
 保留的 XanMod 改动：x86-64 ISA/uarch 与 AVX2 FP 防护、调度/内存/VFS 优化、
 rq_affinity/mq-deadline、BBRv3、TCP collapse sysctl、编译优化标志、
 默认关闭 `SYMBOLIC_ERRNAME`/`DEBUG_BUGVERBOSE`。
-
-### 关闭的功能/驱动
-
-- **DEBUG_INFO / DWARF5 / BTF / BTF_MODULES 全部关闭**（`CONFIG_DEBUG_INFO_NONE=y`），
-  因此构建更快、包更小，`-dev` 包不再提供 `vmlinux.h`，也没有 `bpftool`/`pahole` 构建依赖；
-  无 bpftrace/eBPF CO-RE 类型信息
-- 图形/显示：`DRM`、`FB`（保留 `VT` + `VGA_CONSOLE` 文本控制台兜底）
-- 音频：`SOUND` / `SND`
-- USB、输入设备驱动（`INPUT_EVDEV`/鼠标/键盘等）与 `HID`
-- 物理网卡/无线网卡：仅保留 `virtio-net` 和 QEMU 兼容 `e1000`/`e1000e`
-- 非 KVM 客户机：关闭 Xen、Hyper-V、VMware、VirtualBox、KVM 宿主模块；
-  保留 `KVM_GUEST`/`PARAVIRT`/virtio
-- 物理硬件支持：传感器、风扇、热管理驱动、cpufreq、看门狗、MFD、LED、电源、
-  I2C/SPI/MMC/MTD/IIO、物理加密加速卡（CCP/QAT/Padlock）等
-- 文件系统：移除 NFS/NFSD/CIFS/SMB、F2FS、JFS、GFS2、OCFS2、NILFS2、EROFS、
-  NTFS/NTFS3、exFAT、UDF、MSDOS 等；保留 ext4/xfs/btrfs/vfat/ISO9660（QEMU CDROM
-  兜底）/overlayfs/squashfs/FUSE/9p/virtiofs
-- netfilter：仅保留 nftables 常用核心（`NF_TABLES`、conntrack、NAT、ct/log/limit/
-  masq/redir/reject 等）；关闭 legacy iptables/ip6tables/ebtables、xtables、
-  flowtable、协议 helper 与冷门 NFT 扩展
 
 `configs/virt.x86_64.config` 可随 Alpine 官方 virt 配置更新而替换；XanMod 新版本
 如导致反向补丁上下文冲突，`prepare` job 会失败并提示更新 `scripts/xanmod-drop.txt`
@@ -200,9 +199,12 @@ apk add --upgrade --allow-untrusted ./linux-xanmod-<level>-<version>.apk
 ```
 
 - 自动更新 **extlinux**（通过 `update-extlinux` + `default=<level>`）或
-  **GRUB**（通过 `grub-mkconfig` + `GRUB_DEFAULT`），将新内核设为默认启动项
+  **GRUB**（通过 `GRUB_TOP_LEVEL="/boot/vmlinuz-<level>"` + `GRUB_DEFAULT="0"` +
+  `grub-mkconfig`），将新内核设为默认启动项
 - 修改 `/etc/update-extlinux.conf`、`/boot/extlinux.conf`、`/etc/default/grub`、
-  `/boot/grub/grub.cfg` 前自动备份为 `*.xanmod-bak.<timestamp>`
+  `/boot/grub/grub.cfg` 前自动备份为 `*.xanmod-bak.<timestamp>`，失败时恢复
+- 安装前检查 `/` 与 `/boot` 剩余空间（主包至少 200 MiB/80 MiB，`--with-dev` 为
+  300 MiB/120 MiB）
 
 在 Alpine 中以 root 执行：
 
@@ -242,8 +244,8 @@ sh /tmp/install-xanmod.sh --level v2 --skip-bootloader
 
 - `--allow-untrusted` 会跳过 APK 包签名验证，请仅使用可信的 GitHub Pages/Release 文件；
   脚本始终从 `https://xtlspace.github.io/Alpine-Xanmod` 下载最新 APK
-- `apk` 仍会从本机已配置的 Alpine 仓库解析 `initramfs-generator`、
-  `linux-firmware-any` 等依赖，因此需要可用的 `/etc/apk/repositories`
+- `apk` 仍会从本机已配置的 Alpine 仓库解析 `initramfs-generator`（由 `mkinitfs` 提供）
+  等依赖，因此需要可用的 `/etc/apk/repositories`；内核包不再依赖 `linux-firmware-any`
 - 安装后脚本检查 `/boot/vmlinuz-<level>`、`/boot/initramfs-<level>` 和
   `/usr/share/kernel/<level>/kernel.release`，并确保引导器默认项指向新内核；
   重启后 `uname -r` 应显示例如 `7.3.9-xanmod1-x64v3`
@@ -339,11 +341,14 @@ FLAVOR=x64v3 ABUILD_PRIVATE_KEY="$(base64 -w0 .secrets/alpine-xanmod.rsa)" \
 
 - 内核源码来自 XanMod 官方 GitLab：`https://gitlab.com/xanmod/linux`
 - 内核许可证：GPL-2.0-only
-- 该内核为无头 KVM/QEMU + virtio 裁剪版（保留 `e1000`/`e1000e`、`ata_piix`、
-  `BLK_DEV_SR`、`ISO9660_FS` 兜底），不适用于裸机；其他虚拟化平台或物理硬件的
-  支持需要自行补充配置
+- 该内核保留 Alpine virt 配置的完整功能，但仍建议用于虚拟机/云主机环境；
+  裸机物理硬件支持请自行确认（Alpine virt 配置可能不包含某些物理驱动）
 - 关闭了全部 `DEBUG_INFO`/DWARF/BTF，不提供 `vmlinux.h`、bpftrace/eBPF CO-RE 类型信息；
   `-dev` 包仍可编译普通外部内核模块
+- 内核显式启用了 ext4 project quota（`CONFIG_QUOTA=y`、`CONFIG_QFMT_V2=y`、
+  `CONFIG_QUOTA_TREE=y`），支持 `/etc/fstab` 中根分区 `ext4` 的 `prjquota` 选项和
+  Incus 项目配额；r11 因关闭 F2FS 等文件系统导致 `CONFIG_QUOTA` 丢失、ext4 只读的问题
+  已在 r12 修复
 - `kernel/objtool-sigstack.patch` 是 Alpine/musl 构建兼容补丁：musl 的 `SIGSTKSZ`
   是固定小值，在支持 AMX/AVX-512 扩展状态的宿主 CPU 上新内核要求更大的最小信号栈，
   会把 objtool 的 `sigaltstack()` 置为 `ENOMEM`；补丁将 objtool 备用信号栈至少设为

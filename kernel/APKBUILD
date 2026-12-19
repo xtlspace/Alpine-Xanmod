@@ -14,7 +14,7 @@ pkgver=7.3.9
 _xanmod=1
 # Packaging revision within one XanMod suffix (0-9). Bumped when packaging or
 # trimming changes without an upstream version change.
-_pkgrev=1
+_pkgrev=2
 # Map XanMod's -xanmodN suffix to Alpine's pkgrel so that xanmod2 upgrades
 # xanmod1 even when the upstream kernel version is unchanged; _pkgrev allows
 # packaging rebuilds to upgrade the previous r1 package.
@@ -129,7 +129,6 @@ _package() {
 }
 
 package() {
-	depends="$depends linux-firmware-any"
 	_package "$_flavor" "$pkgdir"
 }
 
@@ -183,7 +182,7 @@ sha512sums="
 ef5b2f283f025f2e842af6a95103c8b23e5ec8dfaf0d186afa0b53d39c87c17a295a6bd96a43e4d89020025d815adca324164843b0da155b852481da6849f35c  linux-7.3.9-xanmod1.tar.bz2
 14877c4a44b37bd0c0b3a70f01ed74e81299c99248440ee308b8911eb40161cc63ea7f7f5a179af7ebb1246efe11a4c52edfae8ae4a9e1a42b3ecb2914713f4b  xanmod-trim.patch
 b4506c5a87930da170f12db57981b7a7ed44535c6d9eb8dbf6330348782021524ba6794c462b8a200193783c0cbfd522821546811eceee5b6049ac3ec0f30b6e  objtool-sigstack.patch
-fbe2f9062aa2a44216b08df99a36f213b2cf4869bad1409b1c4c8536d38ee9212a13acd3a23f476f1255cce282c852fd795611a6eea33582ad69d0bc7eefb762  x64v1.config
-37d4cab7a2063549000f95923fd238c73c54217b12112cc2972f7192921c47cd4b3a00a93aa032994f88f9ca6bf7f8724d454c07dc77f8ec645c2631f8c3bf14  x64v2.config
-18d43e9ef7e211301184255f3d4ab76eb3e099527fe0450aa0d682d74c12a0eff6b6c9c1efe42d1adbaa1de68ff09c7db1e5aa1d145ed4371044b50a0c2b77d1  x64v3.config
+e8a91a576131ab744c852bc38ff4311a6d0c78cd9b7ee05f7c31c3ffb22d22322f7f8ff3186a63fd829186db8b88840ac93aa4c26358ac7557c1e25c1cdcc881  x64v1.config
+dea04ff229fc1d6bbe32de0a03095f366b496d2c666ee4f32f67905c99620b316fbca27aba1b304659a873bd2793e3be548714beb39447dc2342bb6e3ec963b5  x64v2.config
+e9f193cbbe20f31a75f5e12c585fa9e5d30dec0928881850eb30dd7a2386cd90209b43d9fc5c1bcddf9a42771140e1c375ca7df1b5d6c4b22fc5b49fa875cc99  x64v3.config
 "

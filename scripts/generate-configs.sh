@@ -1,10 +1,7 @@
 #!/bin/sh
-# Generate the x64v1/x64v2/x64v3 VM-oriented kernel configs from Alpine's
-# virt.x86_64.config base and merge the selected XanMod performance settings.
-#
-# Target: headless KVM/QEMU + virtio guest, with minimal QEMU compatibility
-# drivers (e1000/e1000e, ata_piix, sr_mod, ISO9660), BBRv3 + fq default and
-# common nftables firewall modules.  No DEBUG_INFO/DWARF/BTF.
+# Generate the x64v1/x64v2/x64v3 configs from Alpine's virt.x86_64.config
+# base, preserving all capabilities of the Alpine virt kernel and adding the
+# selected XanMod performance settings plus Incus-compatible quota support.
 #
 # Usage: generate-configs.sh <extracted-source-tree> [output-dir] [base-config]
 set -eu
@@ -41,11 +38,9 @@ for flavor in x64v1 x64v2 x64v3; do
 	mkdir -p "$build"
 	cp "$base_config" "$build/.config"
 
-	# Start from Alpine's VM-oriented virt config and apply:
-	#   - XanMod performance settings worth keeping for a virt guest
-	#   - Alpine packaging compatibility (gzip kernel/modules, uevent helper)
-	#   - headless KVM/QEMU + virtio trimming
-	#   - DEBUG_INFO/DWARF/BTF disabled
+	# Keep the full Alpine virt feature set. Only apply XanMod performance
+	# tuning, Alpine packaging settings, explicit quota support and the
+	# agreed DEBUG_INFO/BTF disablement.
 	"$srctree/scripts/config" --file "$build/.config" \
 		--keep-case \
 		--enable GENERIC_CPU \
@@ -86,7 +81,6 @@ for flavor in x64v1 x64v2 x64v3; do
 		--enable NET_SCH_FQ \
 		--enable NET_SCH_DEFAULT \
 		--enable DEFAULT_FQ \
-		--disable DEBUG_KERNEL \
 		--enable DEBUG_INFO_NONE \
 		--disable DEBUG_INFO \
 		--disable DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT \
@@ -96,193 +90,21 @@ for flavor in x64v1 x64v2 x64v3; do
 		--disable DEBUG_INFO_BTF \
 		--disable DEBUG_INFO_BTF_MODULES \
 		--disable GDB_SCRIPTS \
-		--disable DRM \
-		--disable FB \
-		--disable SOUND \
-		--disable SND \
-		--disable MEDIA_SUPPORT \
-		--disable MEDIA \
-		--disable USB_SUPPORT \
-		--disable USB \
-		--disable INPUT \
-		--disable HID_SUPPORT \
-		--disable HID \
-		--disable INPUT_MOUSEDEV \
-		--disable INPUT_EVDEV \
-		--disable INPUT_UINPUT \
-		--disable INPUT_KEYBOARD \
-		--disable INPUT_MOUSE \
-		--disable INPUT_MISC \
-		--disable INPUT_JOYDEV \
-		--disable INPUT_TABLET \
-		--disable INPUT_TOUCHSCREEN \
-		--disable HWMON \
-		--disable THERMAL \
-		--disable CPU_FREQ \
-		--disable CPU_THERMAL \
-		--disable WATCHDOG \
-		--disable MFD \
-		--disable NEW_LEDS \
-		--disable LEDS_CLASS \
-		--disable POWER_SUPPLY \
-		--disable BACKLIGHT_CLASS_DEVICE \
-		--disable LCD_CLASS_DEVICE \
-		--disable I2C \
-		--disable SPI \
-		--disable MMC \
-		--disable MTD \
-		--disable IIO \
-		--disable XEN \
-		--disable SCHED_MC_PRIO \
-		--disable HYPERV \
-		--disable HYPERV_STORAGE \
-		--disable HYPERV_NET \
-		--disable HYPERV_KEYBOARD \
-		--disable HYPERV_VSOCKETS \
-		--disable VMWARE_BALLOON \
-		--disable VMWARE_PVSCSI \
-		--disable VMWARE_VMCI \
-		--disable VMWARE_VMCI_VSOCKETS \
-		--disable VBOXGUEST \
-		--disable KVM \
-		--disable KVM_INTEL \
-		--disable KVM_AMD \
-		--enable PARAVIRT \
-		--enable PARAVIRT_CLOCK \
-		--enable KVM_GUEST \
-		--disable WLAN \
-		--disable CFG80211 \
-		--disable MAC80211 \
-		--disable VIRTIO_INPUT \
-		--disable ACPI_AC \
-		--disable ACPI_BATTERY \
-		--disable ACPI_BUTTON \
-		--disable ACPI_TINY_POWER_BUTTON \
-		--disable ACPI_FAN \
-		--disable ACPI_THERMAL \
-		--disable ACPI_PROCESSOR_AGGREGATOR \
-		--disable ACPI_SBS \
-		--disable ACPI_EC \
-		--disable ACPI_EC_DEBUGFS \
-		--disable ACPI_NFIT \
-		--disable ACPI_APEI \
-		--disable VMXNET3 \
-		--disable NET_VENDOR_ALIBABA \
-		--disable NET_VENDOR_AMAZON \
-		--disable NET_VENDOR_ASIX \
-		--disable NET_VENDOR_DAVICOM \
-		--disable NET_VENDOR_ENGLEDER \
-		--disable NET_VENDOR_FUNGIBLE \
-		--disable NET_VENDOR_GOOGLE \
-		--disable NET_VENDOR_HISILICON \
-		--disable NET_VENDOR_MELLANOX \
-		--disable NET_VENDOR_META \
-		--disable NET_VENDOR_MICROCHIP \
-		--disable NET_VENDOR_MICROSOFT \
-		--disable NET_VENDOR_MUCSE \
-		--disable NET_VENDOR_PENSANDO \
-		--disable NET_VENDOR_VERTEXCOM \
-		--disable NET_VENDOR_WANGXUN \
-		--disable NET_VENDOR_XILINX \
-		--disable NET_VENDOR_ZTE \
-		--disable F2FS_FS \
-		--disable EROFS_FS \
-		--disable JFS_FS \
-		--disable REISERFS_FS \
-		--disable OCFS2_FS \
-		--disable GFS2_FS \
-		--disable NILFS2_FS \
-		--disable ZONEFS_FS \
-		--disable UDF_FS \
-		--disable EXFAT_FS \
-		--disable NTFS3_FS \
-		--disable NTFS_FS \
-		--disable MSDOS_FS \
-		--disable NFS_FS \
-		--disable NFSD \
-		--disable CIFS \
-		--disable SMB_SERVER \
-		--disable CEPH_FS \
-		--disable AFS_FS \
-		--disable CRYPTO_DEV_CCP \
-		--disable CRYPTO_DEV_CCP_DD \
-		--disable CRYPTO_DEV_SP_CCP \
-		--disable CRYPTO_DEV_QAT \
-		--disable CRYPTO_DEV_QAT_DH895xCC \
-		--disable CRYPTO_DEV_QAT_C3XXX \
-		--disable CRYPTO_DEV_QAT_C62X \
-		--disable CRYPTO_DEV_QAT_4XXX \
-		--disable CRYPTO_DEV_QAT_420XX \
-		--disable CRYPTO_DEV_QAT_6XXX \
-		--disable CRYPTO_DEV_QAT_DH895xCCVF \
-		--disable CRYPTO_DEV_QAT_C3XXXVF \
-		--disable CRYPTO_DEV_QAT_C62XVF \
-		--disable CRYPTO_DEV_QAT_ERROR_INJECTION \
-		--disable CRYPTO_DEV_PADLOCK \
-		--disable CRYPTO_DEV_PADLOCK_AES \
-		--disable CRYPTO_DEV_PADLOCK_SHA \
-		--disable NF_FLOW_TABLE \
-		--disable NF_FLOW_TABLE_INET \
-		--disable NF_FLOW_TABLE_PROCFS \
-		--disable NFT_FLOW_OFFLOAD \
-		--disable NFT_COMPAT \
-		--disable NETFILTER_XTABLES \
-		--disable IP_NF_IPTABLES \
-		--disable IP6_NF_IPTABLES \
-		--disable BRIDGE_NF_EBTABLES \
-		--disable NF_TABLES_NETDEV \
-		--disable NF_TABLES_BRIDGE \
-		--disable NF_TABLES_ARP \
-		--disable NF_CT_NETLINK_TIMEOUT \
-		--disable NF_CT_NETLINK_HELPER \
-		--disable NF_CONNTRACK_BRIDGE \
-		--disable NF_CONNTRACK_AMANDA \
-		--disable NF_CONNTRACK_FTP \
-		--disable NF_CONNTRACK_H323 \
-		--disable NF_CONNTRACK_IRC \
-		--disable NF_CONNTRACK_BROADCAST \
-		--disable NF_CONNTRACK_NETBIOS_NS \
-		--disable NF_CONNTRACK_SNMP \
-		--disable NF_CONNTRACK_PPTP \
-		--disable NF_CONNTRACK_SANE \
-		--disable NF_CONNTRACK_SIP \
-		--disable NF_CONNTRACK_TFTP \
-		--disable NF_NAT_AMANDA \
-		--disable NF_NAT_FTP \
-		--disable NF_NAT_IRC \
-		--disable NF_NAT_SIP \
-		--disable NF_NAT_TFTP \
-		--disable NF_NAT_SNMP_BASIC \
-		--disable NF_NAT_PPTP \
-		--disable NF_NAT_H323 \
-		--disable NFT_NUMGEN \
-		--disable NFT_CONNLIMIT \
-		--disable NFT_TUNNEL \
-		--disable NFT_QUEUE \
-		--disable NFT_QUOTA \
-		--disable NFT_HASH \
-		--disable NFT_FIB \
-		--disable NFT_FIB_INET \
-		--disable NFT_XFRM \
-		--disable NFT_SOCKET \
-		--disable NFT_OSF \
-		--disable NFT_TPROXY \
-		--disable NFT_SYNPROXY \
-		--disable NFT_DUP_NETDEV \
-		--disable NFT_FWD_NETDEV \
-		--disable NFT_FIB_NETDEV \
-		--disable NFT_REJECT_NETDEV
+		--enable QUOTA \
+		--enable QFMT_V2 \
+		--enable QUOTA_TREE \
+		--enable QUOTA_NETLINK_INTERFACE
 
 	# Resolve new/changed Kconfig symbols with the Alpine edge Clang toolchain.
 	make -s -C "$srctree" O="$build" ARCH=x86_64 LLVM=1 CC=clang olddefconfig
 
-	# Validate XanMod profile and KVM/virtio essentials.
+	# Validate XanMod profile, full Alpine virt support and Incus quota support.
 	for opt in \
 		BLK_DEV_INITRD DEVTMPFS DEVTMPFS_MOUNT \
 		VIRTIO VIRTIO_PCI VIRTIO_BLK VIRTIO_NET VIRTIO_CONSOLE \
 		SCSI_VIRTIO VIRTIO_FS \
-		E1000 E1000E ATA_PIIX BLK_DEV_SR ISO9660_FS \
-		EXT4_FS XFS_FS BTRFS_FS OVERLAY_FS SQUASHFS VFAT_FS \
+		DRM FB SOUND SND USB USB_SUPPORT INPUT HID \
+		EXT4_FS XFS_FS BTRFS_FS F2FS_FS OVERLAY_FS SQUASHFS VFAT_FS \
 		EFI EFI_STUB IKCONFIG IKCONFIG_PROC \
 		SERIAL_8250 SERIAL_8250_CONSOLE VT VGA_CONSOLE \
 		RD_GZIP MODULE_COMPRESS MODULE_COMPRESS_GZIP \
@@ -290,7 +112,9 @@ for flavor in x64v1 x64v2 x64v3; do
 		TCP_CONG_BBR NET_SCH_FQ \
 		NF_TABLES NF_CONNTRACK NF_NAT \
 		NFT_CT NFT_LOG NFT_LIMIT NFT_NAT NFT_MASQ NFT_REDIR NFT_REJECT \
-		KVM_GUEST PARAVIRT
+		NETFILTER_XTABLES IP_NF_IPTABLES IP6_NF_IPTABLES \
+		KVM KVM_INTEL KVM_AMD KVM_GUEST PARAVIRT \
+		QUOTA QFMT_V2 QUOTA_TREE QUOTA_NETLINK_INTERFACE
 	do
 		if ! grep -Eq "^CONFIG_${opt}=[ym]$" "$build/.config"; then
 			echo "ERROR: required option CONFIG_${opt} is missing for $flavor" >&2
@@ -325,28 +149,21 @@ for flavor in x64v1 x64v2 x64v3; do
 		echo "ERROR: DEBUG_INFO_NONE was not applied for $flavor" >&2
 		exit 1
 	}
+	for opt in QUOTA QFMT_V2 QUOTA_TREE; do
+		grep -q "^CONFIG_${opt}=y$" "$build/.config" || {
+			echo "ERROR: CONFIG_${opt}=y is required for ext4 prjquota/Incus support ($flavor)" >&2
+			exit 1
+		}
+	done
 
-	# Reject leftover unwanted features/drivers.
-	for opt in \
-		DEBUG_INFO DEBUG_INFO_DWARF5 DEBUG_INFO_BTF DEBUG_INFO_BTF_MODULES \
-		DRM FB SOUND SND MEDIA_SUPPORT USB_SUPPORT USB HID_SUPPORT HID \
-		INPUT_EVDEV INPUT_MOUSEDEV INPUT_UINPUT INPUT_KEYBOARD INPUT_MOUSE \
-		HWMON CPU_FREQ WATCHDOG MFD LEDS_CLASS POWER_SUPPLY \
-		XEN HYPERV VMWARE_BALLOON VBOXGUEST KVM KVM_INTEL KVM_AMD \
-		F2FS_FS JFS_FS GFS2_FS OCFS2_FS NFS_FS NFSD CIFS SMB_SERVER \
-		NTFS_FS NTFS3_FS EXFAT_FS \
-		IP_NF_IPTABLES IP6_NF_IPTABLES BRIDGE_NF_EBTABLES NETFILTER_XTABLES \
-		NF_FLOW_TABLE NFT_FLOW_OFFLOAD NFT_COMPAT \
-		CRYPTO_DEV_CCP CRYPTO_DEV_QAT CRYPTO_DEV_PADLOCK \
-		NF_CONNTRACK_FTP NF_CONNTRACK_SIP NF_CONNTRACK_IRC \
-		NFT_QUOTA NFT_SOCKET NFT_XFRM NFT_TPROXY
-	do
+	# Reject debug info/BTF leakage.
+	for opt in DEBUG_INFO DEBUG_INFO_DWARF5 DEBUG_INFO_BTF DEBUG_INFO_BTF_MODULES; do
 		if grep -Eq "^CONFIG_${opt}=[ym]$" "$build/.config"; then
-			echo "ERROR: unwanted option CONFIG_${opt} is still enabled for $flavor" >&2
+			echo "ERROR: unwanted option CONFIG_${opt} is enabled for $flavor" >&2
 			exit 1
 		fi
 	done
 
 	cp "$build/.config" "$outdir/$flavor.config"
-	echo ">> Generated $outdir/$flavor.config (CONFIG_X86_64_VERSION=$level, trimmed virt base)"
+	echo ">> Generated $outdir/$flavor.config (CONFIG_X86_64_VERSION=$level, full Alpine virt base)"
 done
