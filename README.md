@@ -99,7 +99,8 @@ rq_affinity/mq-deadline、BBRv3、TCP collapse sysctl、编译优化标志、
 
 仓库已包含：
 
-- `kernel/APKBUILD`、`kernel/xanmod-trim.patch`、三份配置、`configs/virt.x86_64.config`
+- `kernel/APKBUILD`、`kernel/xanmod-trim.patch`、`kernel/objtool-sigstack.patch`、
+  三份配置、`configs/virt.x86_64.config`
 - `scripts/`：版本探测、XanMod 反向补丁生成、配置生成、APKBUILD 更新、容器内构建、仓库签名
 - `.github/workflows/build.yml`：每周一 03:00 UTC 检查 + 手动触发
 - `keys/alpine-xanmod.rsa.pub`：APK 仓库签名公钥（公钥，可公开）
@@ -276,6 +277,10 @@ FLAVOR=x64v3 ABUILD_PRIVATE_KEY="$(base64 -w0 .secrets/alpine-xanmod.rsa)" \
   支持需要自行补充配置
 - 关闭了全部 `DEBUG_INFO`/DWARF/BTF，不提供 `vmlinux.h`、bpftrace/eBPF CO-RE 类型信息；
   `-dev` 包仍可编译普通外部内核模块
+- `kernel/objtool-sigstack.patch` 是 Alpine/musl 构建兼容补丁：musl 的 `SIGSTKSZ`
+  是固定小值，在支持 AMX/AVX-512 扩展状态的宿主 CPU 上新内核要求更大的最小信号栈，
+  会把 objtool 的 `sigaltstack()` 置为 `ENOMEM`；补丁将 objtool 备用信号栈至少设为
+  64 KiB
 - 由于内核对模块签名默认开启（`CONFIG_MODULE_SIG=y`，`CONFIG_MODULE_SIG_ALL=y`），
   树外模块若未使用内核构建证书签名，加载时会提示 taint；`CONFIG_MODULE_SIG_FORCE`
   未启用，不影响加载未签名第三方模块

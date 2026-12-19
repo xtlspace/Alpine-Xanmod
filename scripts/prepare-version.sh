@@ -55,6 +55,7 @@ python3 "$repo_root/scripts/update-apkbuild.py" \
 	"$pkgver" "$xanmod" \
 	"$tarball" \
 	"$repo_root/kernel/xanmod-trim.patch" \
+	"$repo_root/kernel/objtool-sigstack.patch" \
 	"$repo_root/kernel/x64v1.config" \
 	"$repo_root/kernel/x64v2.config" \
 	"$repo_root/kernel/x64v3.config"

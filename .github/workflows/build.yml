@@ -103,6 +103,7 @@ jobs:
           path: |
             kernel/APKBUILD
             kernel/xanmod-trim.patch
+            kernel/objtool-sigstack.patch
             kernel/x64v1.config
             kernel/x64v2.config
             kernel/x64v3.config
@@ -242,11 +243,12 @@ jobs:
               --repo "$GITHUB_REPOSITORY"
           fi
 
-      - name: Commit updated APKBUILD, trim patch and configs
+      - name: Commit updated APKBUILD, patches and configs
         run: |
           set -eu
           cp prepared/APKBUILD kernel/APKBUILD
           cp prepared/xanmod-trim.patch kernel/xanmod-trim.patch
+          cp prepared/objtool-sigstack.patch kernel/objtool-sigstack.patch
           cp prepared/x64v1.config prepared/x64v2.config prepared/x64v3.config kernel/
           if git diff --quiet -- kernel; then
             echo "No packaging file changes to commit."
@@ -254,6 +256,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add kernel/APKBUILD kernel/xanmod-trim.patch \
+              kernel/objtool-sigstack.patch \
               kernel/x64v1.config kernel/x64v2.config kernel/x64v3.config
             git commit -m "kernel: update to ${{ needs.resolve.outputs.tag }}"
             git push origin "HEAD:${{ github.event.repository.default_branch }}"

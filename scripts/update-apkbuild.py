@@ -15,10 +15,11 @@ def sha512_file(path: pathlib.Path) -> str:
 
 
 def main() -> int:
-    if len(sys.argv) != 9:
+    if len(sys.argv) != 10:
         print(
             "usage: update-apkbuild.py <APKBUILD> <pkgver> <xanmod> "
-            "<tarball> <trim-patch> <x64v1.config> <x64v2.config> <x64v3.config>",
+            "<tarball> <trim-patch> <objtool-patch> "
+            "<x64v1.config> <x64v2.config> <x64v3.config>",
             file=sys.stderr,
         )
         return 2
@@ -28,12 +29,14 @@ def main() -> int:
     xanmod = sys.argv[3]
     tarball = pathlib.Path(sys.argv[4])
     trim_patch = pathlib.Path(sys.argv[5])
-    configs = [pathlib.Path(p) for p in sys.argv[6:9]]
+    objtool_patch = pathlib.Path(sys.argv[6])
+    configs = [pathlib.Path(p) for p in sys.argv[7:10]]
 
     # Order must match the source= block in kernel/APKBUILD.
     source_entries = [
         (tarball, f"linux-{pkgver}-xanmod{xanmod}.tar.bz2"),
         (trim_patch, "xanmod-trim.patch"),
+        (objtool_patch, "objtool-sigstack.patch"),
         (configs[0], "x64v1.config"),
         (configs[1], "x64v2.config"),
         (configs[2], "x64v3.config"),

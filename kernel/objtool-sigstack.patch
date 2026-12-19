@@ -1,0 +1,28 @@
+--- a/tools/objtool/signal.c
++++ b/tools/objtool/signal.c
+@@ -102,16 +102,23 @@
+ 	int signals[] = {SIGSEGV, SIGBUS, SIGILL, SIGABRT};
+ 	struct sigaction sa;
+ 	stack_t ss;
++	size_t sigstack_size;
+ 
+ 	if (read_stack_limit())
+ 		return -1;
+ 
+-	ss.ss_sp = malloc(SIGSTKSZ);
++	/*
++	 * musl exposes a fixed small SIGSTKSZ. Newer kernels can require a
++	 * larger minimum alternate signal stack on CPUs with extended state
++	 * (for example AMX/AVX-512), making sigaltstack() fail with ENOMEM.
++	 */
++	sigstack_size = SIGSTKSZ < 64 * 1024 ? 64 * 1024 : SIGSTKSZ;
++	ss.ss_sp = malloc(sigstack_size);
+ 	if (!ss.ss_sp) {
+ 		ERROR_GLIBC("malloc");
+ 		return -1;
+ 	}
+-	ss.ss_size = SIGSTKSZ;
++	ss.ss_size = sigstack_size;
+ 	ss.ss_flags = 0;
+ 
+ 	if (sigaltstack(&ss, NULL) == -1) {

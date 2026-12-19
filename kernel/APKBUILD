@@ -31,6 +31,7 @@ makedepends="$_depends_dev sed installkernel bc linux-headers
 options="!strip !check"
 source="linux-${pkgver}-xanmod${_xanmod}.tar.bz2::https://gitlab.com/xanmod/linux/-/archive/${pkgver}-xanmod${_xanmod}/linux-${pkgver}-xanmod${_xanmod}.tar.bz2
 	xanmod-trim.patch
+	objtool-sigstack.patch
 	x64v1.config
 	x64v2.config
 	x64v3.config
@@ -181,6 +182,7 @@ _dev() {
 sha512sums="
 ef5b2f283f025f2e842af6a95103c8b23e5ec8dfaf0d186afa0b53d39c87c17a295a6bd96a43e4d89020025d815adca324164843b0da155b852481da6849f35c  linux-7.3.9-xanmod1.tar.bz2
 14877c4a44b37bd0c0b3a70f01ed74e81299c99248440ee308b8911eb40161cc63ea7f7f5a179af7ebb1246efe11a4c52edfae8ae4a9e1a42b3ecb2914713f4b  xanmod-trim.patch
+b4506c5a87930da170f12db57981b7a7ed44535c6d9eb8dbf6330348782021524ba6794c462b8a200193783c0cbfd522821546811eceee5b6049ac3ec0f30b6e  objtool-sigstack.patch
 0b270b3e87625fae64be5d0d4a8b39d76bcc0786e1238f1aafc7ed698343ec498a3ee44f59d891736c4f5f212e4c75b60075b448dce40c939af839912052467c  x64v1.config
 c1b5e1d5b286bccbda34535cf2c92d658c2866446f6a1bafe8af68c832eceb228a3560d316a0eb73b4738778022cad3851a07e3afa39b0c829ff4490c7976e2f  x64v2.config
 4222f4f729ea7d417d3908b91e429abc3562c9216fdb0fcfdf2ff4352ad94781cd3e5d23cdcb40f360c7599e46e587484b5d9c2b953d8bb4f82cbfe711cac164  x64v3.config
