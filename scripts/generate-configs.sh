@@ -91,8 +91,9 @@ for flavor in x64v1 x64v2 x64v3; do
 		--disable DEBUG_INFO_BTF_MODULES \
 		--disable GDB_SCRIPTS \
 		--enable QUOTA \
-		--enable QFMT_V2 \
-		--enable QUOTA_TREE \
+		--module QFMT_V1 \
+		--module QFMT_V2 \
+		--module QUOTA_TREE \
 		--enable QUOTA_NETLINK_INTERFACE
 
 	# Resolve new/changed Kconfig symbols with the Alpine edge Clang toolchain.
@@ -113,8 +114,7 @@ for flavor in x64v1 x64v2 x64v3; do
 		NF_TABLES NF_CONNTRACK NF_NAT \
 		NFT_CT NFT_LOG NFT_LIMIT NFT_NAT NFT_MASQ NFT_REDIR NFT_REJECT \
 		NETFILTER_XTABLES IP_NF_IPTABLES IP6_NF_IPTABLES \
-		KVM KVM_INTEL KVM_AMD KVM_GUEST PARAVIRT \
-		QUOTA QFMT_V2 QUOTA_TREE QUOTA_NETLINK_INTERFACE
+		KVM KVM_INTEL KVM_AMD KVM_GUEST PARAVIRT
 	do
 		if ! grep -Eq "^CONFIG_${opt}=[ym]$" "$build/.config"; then
 			echo "ERROR: required option CONFIG_${opt} is missing for $flavor" >&2
@@ -149,12 +149,26 @@ for flavor in x64v1 x64v2 x64v3; do
 		echo "ERROR: DEBUG_INFO_NONE was not applied for $flavor" >&2
 		exit 1
 	}
-	for opt in QUOTA QFMT_V2 QUOTA_TREE; do
-		grep -q "^CONFIG_${opt}=y$" "$build/.config" || {
-			echo "ERROR: CONFIG_${opt}=y is required for ext4 prjquota/Incus support ($flavor)" >&2
+	# Match the quota options of the original Alpine virt config after
+	# Kconfig expansion: QUOTA=y, quota format v1/v2 and quota tree as modules.
+	grep -q '^CONFIG_QUOTA=y$' "$build/.config" || {
+		echo "ERROR: CONFIG_QUOTA=y is required for ext4 prjquota/Incus support ($flavor)" >&2
+		exit 1
+	}
+	for opt in QFMT_V1 QFMT_V2 QUOTA_TREE; do
+		grep -q "^CONFIG_${opt}=m$" "$build/.config" || {
+			echo "ERROR: CONFIG_${opt}=m is required to match Alpine virt quota config ($flavor)" >&2
 			exit 1
 		}
 	done
+	grep -q '^CONFIG_QUOTA_NETLINK_INTERFACE=y$' "$build/.config" || {
+		echo "ERROR: CONFIG_QUOTA_NETLINK_INTERFACE=y is required ($flavor)" >&2
+		exit 1
+	}
+	grep -q '^CONFIG_QUOTACTL=y$' "$build/.config" || {
+		echo "ERROR: CONFIG_QUOTACTL=y is required ($flavor)" >&2
+		exit 1
+	}
 
 	# Reject debug info/BTF leakage.
 	for opt in DEBUG_INFO DEBUG_INFO_DWARF5 DEBUG_INFO_BTF DEBUG_INFO_BTF_MODULES; do

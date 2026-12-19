@@ -9,9 +9,9 @@
 > XanMod 性能优化项和显式 quota 支持；仅关闭 `DEBUG_INFO`/DWARF/BTF。
 > 仍不建议用于在裸机上替代完整发行版内核。
 
-> 说明：r11 曾过度裁剪 virt 功能（关闭 F2FS 等文件系统导致 `CONFIG_QUOTA` 丢失，
+> 说明：r11 曾过度裁剪 virt 功能（关闭 OCFS2 等文件系统导致 `CONFIG_QUOTA` 丢失，
 > 使带 `prjquota` 的 ext4 根分区只能只读挂载）；r12 已恢复完整 virt 功能并显式启用
-> `QUOTA` / `QFMT_V2` / `QUOTA_TREE`，修复该回归。
+> `QUOTA` / `QFMT_V1` / `QFMT_V2` / `QUOTA_TREE`，修复该回归。
 
 ## 构建产物
 
@@ -53,13 +53,15 @@
   默认 `fq` qdisc
 - Alpine VM 适配：gzip 内核镜像/模块压缩、`UEVENT_HELPER`、`IKCONFIG_PROC`（`/proc/config.gz`）、
   gzip initramfs 支持、virtio/EFI stub/initramfs 等启动必需项
-- **Incus / ext4 project quota 支持**（显式启用并校验）：
+- **Incus / ext4 project quota 支持**（与未裁剪 Alpine virt 展开后的配置一致，显式启用并校验）：
 
 ```text
 CONFIG_QUOTA=y
-CONFIG_QFMT_V2=y
-CONFIG_QUOTA_TREE=y
 CONFIG_QUOTA_NETLINK_INTERFACE=y
+CONFIG_QFMT_V1=m
+CONFIG_QFMT_V2=m
+CONFIG_QUOTA_TREE=m
+CONFIG_QUOTACTL=y
 ```
 
 - **DEBUG_INFO / DWARF5 / BTF / BTF_MODULES 全部关闭**（`CONFIG_DEBUG_INFO_NONE=y`），
@@ -345,10 +347,10 @@ FLAVOR=x64v3 ABUILD_PRIVATE_KEY="$(base64 -w0 .secrets/alpine-xanmod.rsa)" \
   裸机物理硬件支持请自行确认（Alpine virt 配置可能不包含某些物理驱动）
 - 关闭了全部 `DEBUG_INFO`/DWARF/BTF，不提供 `vmlinux.h`、bpftrace/eBPF CO-RE 类型信息；
   `-dev` 包仍可编译普通外部内核模块
-- 内核显式启用了 ext4 project quota（`CONFIG_QUOTA=y`、`CONFIG_QFMT_V2=y`、
-  `CONFIG_QUOTA_TREE=y`），支持 `/etc/fstab` 中根分区 `ext4` 的 `prjquota` 选项和
-  Incus 项目配额；r11 因关闭 F2FS 等文件系统导致 `CONFIG_QUOTA` 丢失、ext4 只读的问题
-  已在 r12 修复
+- 内核显式启用了与原版 Alpine virt 一致的 ext4 project quota 配置（`CONFIG_QUOTA=y`、
+  `CONFIG_QFMT_V1=m`、`CONFIG_QFMT_V2=m`、`CONFIG_QUOTA_TREE=m`），支持
+  `/etc/fstab` 中根分区 `ext4` 的 `prjquota` 选项和 Incus 项目配额；r11 因关闭
+  OCFS2 等文件系统导致 `CONFIG_QUOTA` 丢失、ext4 只读的问题已在 r12 修复
 - `kernel/objtool-sigstack.patch` 是 Alpine/musl 构建兼容补丁：musl 的 `SIGSTKSZ`
   是固定小值，在支持 AMX/AVX-512 扩展状态的宿主 CPU 上新内核要求更大的最小信号栈，
   会把 objtool 的 `sigaltstack()` 置为 `ENOMEM`；补丁将 objtool 备用信号栈至少设为
