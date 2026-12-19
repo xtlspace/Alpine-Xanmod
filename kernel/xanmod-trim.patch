@@ -1,0 +1,5168 @@
+diff --git a/.gitlab-ci.yml b/.gitlab-ci.yml
+deleted file mode 100644
+index d9e7999..0000000
+--- a/.gitlab-ci.yml
++++ /dev/null
+@@ -1,59 +0,0 @@
+-image: $CI_REGISTRY_IMAGE/xanmod-toolchain:trixie
+-
+-variables:
+-  DEBFULLNAME: Alexandre Frade
+-  DEBEMAIL: kernel@xanmod.org
+-  KCONFIG_CONFIG: CONFIGS/x86_64/config
+-  LLVM: 1
+-  jv: $((2*$(nproc)))
+-  gv: $(git rev-parse --short=7 HEAD)
+-  dv: $(git show -s --date=format:'%Y%m%d' --format=%cd)
+-  lv: $(make -s kernelversion)
+-  xv: $(cat localversion)
+-  rv: 0
+-
+-before_script:
+-  - wget -O - https://dl.xanmod.org/${CI_ASSETS} | tar xvJ
+-  - echo $jobs
+-  - scripts/config --file $KCONFIG_CONFIG --set-str LOCALVERSION -x64v$isa --set-val X86_64_VERSION $isa
+-  - pvcmd="cat $KCONFIG_CONFIG | grep 'LOCALVERSION='" && export pv=$(eval $pvcmd | cut -d'"' -f2)
+-  - export mvcmd="make -j$jv KDEB_PKGVERSION=$lv$pv$xv-$rv~$dv.g"$gv" bindeb-pkg 2>&1 | tee ../build-$lv$pv$xv-$rv~$dv.g"$gv"_amd64.log && xz -e9 ../build-*$pv*"
+-  - export avcmd="mkdir -p assets/ && mv ../*$pv* assets/"
+-
+-7.3 x64v2:
+-  tags: [saas-linux-xlarge-amd64]
+-  stage: build
+-  only:
+-  - branches
+-  variables:
+-    isa: 2
+-  script:
+-  - eval $mvcmd && eval $avcmd
+-  artifacts:
+-    name: "$CI_JOB_NAME~$CI_COMMIT_SHORT_SHA"
+-    expire_in: 2 weeks
+-    when: always
+-    paths:
+-    - assets/
+-    exclude:
+-    - assets/*dbg*
+-  timeout: 2h
+-
+-7.3 x64v3:
+-  tags: [saas-linux-xlarge-amd64]
+-  stage: build
+-  only:
+-  - branches
+-  variables:
+-    isa: 3
+-  script:
+-  - eval $mvcmd && eval $avcmd
+-  artifacts:
+-    name: "$CI_JOB_NAME~$CI_COMMIT_SHORT_SHA"
+-    expire_in: 2 weeks
+-    when: always
+-    paths:
+-    - assets/
+-    exclude:
+-    - assets/*dbg*
+-  timeout: 2h
+diff --git a/Documentation/admin-guide/kernel-parameters.txt b/Documentation/admin-guide/kernel-parameters.txt
+index 843ea91..b92d84e 100644
+--- a/Documentation/admin-guide/kernel-parameters.txt
++++ b/Documentation/admin-guide/kernel-parameters.txt
+@@ -5095,15 +5095,6 @@ Kernel parameters
+ 		nomsi		[MSI] If the PCI_MSI kernel config parameter is
+ 				enabled, this kernel boot option can be used to
+ 				disable the use of MSI interrupts system-wide.
+-		pcie_acs_override =
+-					[PCIE] Override missing PCIe ACS support for:
+-				downstream
+-					All downstream ports - full ACS capabilities
+-				multifunction
+-					All multifunction devices - multifunction ACS subset
+-				id:nnnn:nnnn
+-					Specific device - full ACS capabilities
+-					Specified as vid:did (vendor/device ID) in hex
+ 		noioapicquirk	[APIC] Disable all boot interrupt quirks.
+ 				Safety option to keep boot IRQs enabled. This
+ 				should never be necessary.
+diff --git a/LICENSE b/LICENSE
+deleted file mode 100644
+index 6bf3d39..0000000
+--- a/LICENSE
++++ /dev/null
+@@ -1,339 +0,0 @@
+-                    GNU GENERAL PUBLIC LICENSE
+-                       Version 2, June 1991
+-
+- Copyright (C) 1989, 1991 Free Software Foundation, Inc.,
+- 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+- Everyone is permitted to copy and distribute verbatim copies
+- of this license document, but changing it is not allowed.
+-
+-                            Preamble
+-
+-  The licenses for most software are designed to take away your
+-freedom to share and change it.  By contrast, the GNU General Public
+-License is intended to guarantee your freedom to share and change free
+-software--to make sure the software is free for all its users.  This
+-General Public License applies to most of the Free Software
+-Foundation's software and to any other program whose authors commit to
+-using it.  (Some other Free Software Foundation software is covered by
+-the GNU Lesser General Public License instead.)  You can apply it to
+-your programs, too.
+-
+-  When we speak of free software, we are referring to freedom, not
+-price.  Our General Public Licenses are designed to make sure that you
+-have the freedom to distribute copies of free software (and charge for
+-this service if you wish), that you receive source code or can get it
+-if you want it, that you can change the software or use pieces of it
+-in new free programs; and that you know you can do these things.
+-
+-  To protect your rights, we need to make restrictions that forbid
+-anyone to deny you these rights or to ask you to surrender the rights.
+-These restrictions translate to certain responsibilities for you if you
+-distribute copies of the software, or if you modify it.
+-
+-  For example, if you distribute copies of such a program, whether
+-gratis or for a fee, you must give the recipients all the rights that
+-you have.  You must make sure that they, too, receive or can get the
+-source code.  And you must show them these terms so they know their
+-rights.
+-
+-  We protect your rights with two steps: (1) copyright the software, and
+-(2) offer you this license which gives you legal permission to copy,
+-distribute and/or modify the software.
+-
+-  Also, for each author's protection and ours, we want to make certain
+-that everyone understands that there is no warranty for this free
+-software.  If the software is modified by someone else and passed on, we
+-want its recipients to know that what they have is not the original, so
+-that any problems introduced by others will not reflect on the original
+-authors' reputations.
+-
+-  Finally, any free program is threatened constantly by software
+-patents.  We wish to avoid the danger that redistributors of a free
+-program will individually obtain patent licenses, in effect making the
+-program proprietary.  To prevent this, we have made it clear that any
+-patent must be licensed for everyone's free use or not licensed at all.
+-
+-  The precise terms and conditions for copying, distribution and
+-modification follow.
+-
+-                    GNU GENERAL PUBLIC LICENSE
+-   TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
+-
+-  0. This License applies to any program or other work which contains
+-a notice placed by the copyright holder saying it may be distributed
+-under the terms of this General Public License.  The "Program", below,
+-refers to any such program or work, and a "work based on the Program"
+-means either the Program or any derivative work under copyright law:
+-that is to say, a work containing the Program or a portion of it,
+-either verbatim or with modifications and/or translated into another
+-language.  (Hereinafter, translation is included without limitation in
+-the term "modification".)  Each licensee is addressed as "you".
+-
+-Activities other than copying, distribution and modification are not
+-covered by this License; they are outside its scope.  The act of
+-running the Program is not restricted, and the output from the Program
+-is covered only if its contents constitute a work based on the
+-Program (independent of having been made by running the Program).
+-Whether that is true depends on what the Program does.
+-
+-  1. You may copy and distribute verbatim copies of the Program's
+-source code as you receive it, in any medium, provided that you
+-conspicuously and appropriately publish on each copy an appropriate
+-copyright notice and disclaimer of warranty; keep intact all the
+-notices that refer to this License and to the absence of any warranty;
+-and give any other recipients of the Program a copy of this License
+-along with the Program.
+-
+-You may charge a fee for the physical act of transferring a copy, and
+-you may at your option offer warranty protection in exchange for a fee.
+-
+-  2. You may modify your copy or copies of the Program or any portion
+-of it, thus forming a work based on the Program, and copy and
+-distribute such modifications or work under the terms of Section 1
+-above, provided that you also meet all of these conditions:
+-
+-    a) You must cause the modified files to carry prominent notices
+-    stating that you changed the files and the date of any change.
+-
+-    b) You must cause any work that you distribute or publish, that in
+-    whole or in part contains or is derived from the Program or any
+-    part thereof, to be licensed as a whole at no charge to all third
+-    parties under the terms of this License.
+-
+-    c) If the modified program normally reads commands interactively
+-    when run, you must cause it, when started running for such
+-    interactive use in the most ordinary way, to print or display an
+-    announcement including an appropriate copyright notice and a
+-    notice that there is no warranty (or else, saying that you provide
+-    a warranty) and that users may redistribute the program under
+-    these conditions, and telling the user how to view a copy of this
+-    License.  (Exception: if the Program itself is interactive but
+-    does not normally print such an announcement, your work based on
+-    the Program is not required to print an announcement.)
+-
+-These requirements apply to the modified work as a whole.  If
+-identifiable sections of that work are not derived from the Program,
+-and can be reasonably considered independent and separate works in
+-themselves, then this License, and its terms, do not apply to those
+-sections when you distribute them as separate works.  But when you
+-distribute the same sections as part of a whole which is a work based
+-on the Program, the distribution of the whole must be on the terms of
+-this License, whose permissions for other licensees extend to the
+-entire whole, and thus to each and every part regardless of who wrote it.
+-
+-Thus, it is not the intent of this section to claim rights or contest
+-your rights to work written entirely by you; rather, the intent is to
+-exercise the right to control the distribution of derivative or
+-collective works based on the Program.
+-
+-In addition, mere aggregation of another work not based on the Program
+-with the Program (or with a work based on the Program) on a volume of
+-a storage or distribution medium does not bring the other work under
+-the scope of this License.
+-
+-  3. You may copy and distribute the Program (or a work based on it,
+-under Section 2) in object code or executable form under the terms of
+-Sections 1 and 2 above provided that you also do one of the following:
+-
+-    a) Accompany it with the complete corresponding machine-readable
+-    source code, which must be distributed under the terms of Sections
+-    1 and 2 above on a medium customarily used for software interchange; or,
+-
+-    b) Accompany it with a written offer, valid for at least three
+-    years, to give any third party, for a charge no more than your
+-    cost of physically performing source distribution, a complete
+-    machine-readable copy of the corresponding source code, to be
+-    distributed under the terms of Sections 1 and 2 above on a medium
+-    customarily used for software interchange; or,
+-
+-    c) Accompany it with the information you received as to the offer
+-    to distribute corresponding source code.  (This alternative is
+-    allowed only for noncommercial distribution and only if you
+-    received the program in object code or executable form with such
+-    an offer, in accord with Subsection b above.)
+-
+-The source code for a work means the preferred form of the work for
+-making modifications to it.  For an executable work, complete source
+-code means all the source code for all modules it contains, plus any
+-associated interface definition files, plus the scripts used to
+-control compilation and installation of the executable.  However, as a
+-special exception, the source code distributed need not include
+-anything that is normally distributed (in either source or binary
+-form) with the major components (compiler, kernel, and so on) of the
+-operating system on which the executable runs, unless that component
+-itself accompanies the executable.
+-
+-If distribution of executable or object code is made by offering
+-access to copy from a designated place, then offering equivalent
+-access to copy the source code from the same place counts as
+-distribution of the source code, even though third parties are not
+-compelled to copy the source along with the object code.
+-
+-  4. You may not copy, modify, sublicense, or distribute the Program
+-except as expressly provided under this License.  Any attempt
+-otherwise to copy, modify, sublicense or distribute the Program is
+-void, and will automatically terminate your rights under this License.
+-However, parties who have received copies, or rights, from you under
+-this License will not have their licenses terminated so long as such
+-parties remain in full compliance.
+-
+-  5. You are not required to accept this License, since you have not
+-signed it.  However, nothing else grants you permission to modify or
+-distribute the Program or its derivative works.  These actions are
+-prohibited by law if you do not accept this License.  Therefore, by
+-modifying or distributing the Program (or any work based on the
+-Program), you indicate your acceptance of this License to do so, and
+-all its terms and conditions for copying, distributing or modifying
+-the Program or works based on it.
+-
+-  6. Each time you redistribute the Program (or any work based on the
+-Program), the recipient automatically receives a license from the
+-original licensor to copy, distribute or modify the Program subject to
+-these terms and conditions.  You may not impose any further
+-restrictions on the recipients' exercise of the rights granted herein.
+-You are not responsible for enforcing compliance by third parties to
+-this License.
+-
+-  7. If, as a consequence of a court judgment or allegation of patent
+-infringement or for any other reason (not limited to patent issues),
+-conditions are imposed on you (whether by court order, agreement or
+-otherwise) that contradict the conditions of this License, they do not
+-excuse you from the conditions of this License.  If you cannot
+-distribute so as to satisfy simultaneously your obligations under this
+-License and any other pertinent obligations, then as a consequence you
+-may not distribute the Program at all.  For example, if a patent
+-license would not permit royalty-free redistribution of the Program by
+-all those who receive copies directly or indirectly through you, then
+-the only way you could satisfy both it and this License would be to
+-refrain entirely from distribution of the Program.
+-
+-If any portion of this section is held invalid or unenforceable under
+-any particular circumstance, the balance of the section is intended to
+-apply and the section as a whole is intended to apply in other
+-circumstances.
+-
+-It is not the purpose of this section to induce you to infringe any
+-patents or other property right claims or to contest validity of any
+-such claims; this section has the sole purpose of protecting the
+-integrity of the free software distribution system, which is
+-implemented by public license practices.  Many people have made
+-generous contributions to the wide range of software distributed
+-through that system in reliance on consistent application of that
+-system; it is up to the author/donor to decide if he or she is willing
+-to distribute software through any other system and a licensee cannot
+-impose that choice.
+-
+-This section is intended to make thoroughly clear what is believed to
+-be a consequence of the rest of this License.
+-
+-  8. If the distribution and/or use of the Program is restricted in
+-certain countries either by patents or by copyrighted interfaces, the
+-original copyright holder who places the Program under this License
+-may add an explicit geographical distribution limitation excluding
+-those countries, so that distribution is permitted only in or among
+-countries not thus excluded.  In such case, this License incorporates
+-the limitation as if written in the body of this License.
+-
+-  9. The Free Software Foundation may publish revised and/or new versions
+-of the General Public License from time to time.  Such new versions will
+-be similar in spirit to the present version, but may differ in detail to
+-address new problems or concerns.
+-
+-Each version is given a distinguishing version number.  If the Program
+-specifies a version number of this License which applies to it and "any
+-later version", you have the option of following the terms and conditions
+-either of that version or of any later version published by the Free
+-Software Foundation.  If the Program does not specify a version number of
+-this License, you may choose any version ever published by the Free Software
+-Foundation.
+-
+-  10. If you wish to incorporate parts of the Program into other free
+-programs whose distribution conditions are different, write to the author
+-to ask for permission.  For software which is copyrighted by the Free
+-Software Foundation, write to the Free Software Foundation; we sometimes
+-make exceptions for this.  Our decision will be guided by the two goals
+-of preserving the free status of all derivatives of our free software and
+-of promoting the sharing and reuse of software generally.
+-
+-                            NO WARRANTY
+-
+-  11. BECAUSE THE PROGRAM IS LICENSED FREE OF CHARGE, THERE IS NO WARRANTY
+-FOR THE PROGRAM, TO THE EXTENT PERMITTED BY APPLICABLE LAW.  EXCEPT WHEN
+-OTHERWISE STATED IN WRITING THE COPYRIGHT HOLDERS AND/OR OTHER PARTIES
+-PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY OF ANY KIND, EITHER EXPRESSED
+-OR IMPLIED, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+-MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.  THE ENTIRE RISK AS
+-TO THE QUALITY AND PERFORMANCE OF THE PROGRAM IS WITH YOU.  SHOULD THE
+-PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF ALL NECESSARY SERVICING,
+-REPAIR OR CORRECTION.
+-
+-  12. IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
+-WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MAY MODIFY AND/OR
+-REDISTRIBUTE THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES,
+-INCLUDING ANY GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING
+-OUT OF THE USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED
+-TO LOSS OF DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY
+-YOU OR THIRD PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER
+-PROGRAMS), EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE
+-POSSIBILITY OF SUCH DAMAGES.
+-
+-                     END OF TERMS AND CONDITIONS
+-
+-            How to Apply These Terms to Your New Programs
+-
+-  If you develop a new program, and you want it to be of the greatest
+-possible use to the public, the best way to achieve this is to make it
+-free software which everyone can redistribute and change under these terms.
+-
+-  To do so, attach the following notices to the program.  It is safest
+-to attach them to the start of each source file to most effectively
+-convey the exclusion of warranty; and each file should have at least
+-the "copyright" line and a pointer to where the full notice is found.
+-
+-    <one line to give the program's name and a brief idea of what it does.>
+-    Copyright (C) 2025  Alexandre Frade
+-
+-    This program is free software; you can redistribute it and/or modify
+-    it under the terms of the GNU General Public License as published by
+-    the Free Software Foundation; either version 2 of the License, or
+-    (at your option) any later version.
+-
+-    This program is distributed in the hope that it will be useful,
+-    but WITHOUT ANY WARRANTY; without even the implied warranty of
+-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-    GNU General Public License for more details.
+-
+-    You should have received a copy of the GNU General Public License along
+-    with this program; if not, write to the Free Software Foundation, Inc.,
+-    51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+-
+-Also add information on how to contact you by electronic and paper mail.
+-
+-If the program is interactive, make it output a short notice like this
+-when it starts in an interactive mode:
+-
+-    Gnomovision version 69, Copyright (C) year name of author
+-    Gnomovision comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
+-    This is free software, and you are welcome to redistribute it
+-    under certain conditions; type `show c' for details.
+-
+-The hypothetical commands `show w' and `show c' should show the appropriate
+-parts of the General Public License.  Of course, the commands you use may
+-be called something other than `show w' and `show c'; they could even be
+-mouse-clicks or menu items--whatever suits your program.
+-
+-You should also get your employer (if you work as a programmer) or your
+-school, if any, to sign a "copyright disclaimer" for the program, if
+-necessary.  Here is a sample; alter the names:
+-
+-  Yoyodyne, Inc., hereby disclaims all copyright interest in the program
+-  `Gnomovision' (which makes passes at compilers) written by James Hacker.
+-
+-  <signature of Ty Coon>, 1 April 1989
+-  Ty Coon, President of Vice
+-
+-This General Public License does not permit incorporating your program into
+-proprietary programs.  If your program is a subroutine library, you may
+-consider it more useful to permit linking proprietary applications with the
+-library.  If this is what you want to do, use the GNU Lesser General
+-Public License instead of this License.
+diff --git a/block/blk-wbt.c b/block/blk-wbt.c
+index 90064c2..953d400 100644
+--- a/block/blk-wbt.c
++++ b/block/blk-wbt.c
+@@ -798,7 +798,12 @@ void wbt_init_enable_default(struct gendisk *disk)
+ 
+ static u64 wbt_default_latency_nsec(struct request_queue *q)
+ {
+-	/* XanMod defaults to 2msec for any type of storage */
++	/*
++	 * We default to 2msec for non-rotational storage, and 75msec
++	 * for rotational storage.
++	 */
++	if (blk_queue_rot(q))
++		return 75000000ULL;
+ 	return 2000000ULL;
+ }
+ 
+diff --git a/drivers/Makefile b/drivers/Makefile
+index 71f480c..0841ea8 100644
+--- a/drivers/Makefile
++++ b/drivers/Makefile
+@@ -64,8 +64,14 @@ obj-y				+= char/
+ # iommu/ comes before gpu as gpu are using iommu controllers
+ obj-y				+= iommu/
+ 
++# gpu/ comes after char for AGP vs DRM startup and after iommu
++obj-y				+= gpu/
++
+ obj-$(CONFIG_CONNECTOR)		+= connector/
+ 
++# i810fb depends on char/agp/
++obj-$(CONFIG_FB_I810)           += video/fbdev/i810/
++
+ obj-$(CONFIG_PARPORT)		+= parport/
+ obj-y				+= base/ block/ misc/ mfd/ nfc/
+ obj-$(CONFIG_LIBNVDIMM)		+= nvdimm/
+@@ -77,13 +83,6 @@ obj-y				+= macintosh/
+ obj-y				+= scsi/
+ obj-y				+= nvme/
+ obj-$(CONFIG_ATA)		+= ata/
+-
+-# gpu/ comes after char for AGP vs DRM startup and after iommu
+-obj-y				+= gpu/
+-
+-# i810fb depends on char/agp/
+-obj-$(CONFIG_FB_I810)           += video/fbdev/i810/
+-
+ obj-$(CONFIG_TARGET_CORE)	+= target/
+ obj-$(CONFIG_MTD)		+= mtd/
+ obj-$(CONFIG_SPI)		+= spi/
+diff --git a/drivers/android/Kconfig b/drivers/android/Kconfig
+index b5feebb..606a9d0 100644
+--- a/drivers/android/Kconfig
++++ b/drivers/android/Kconfig
+@@ -2,7 +2,7 @@
+ menu "Android"
+ 
+ config ANDROID_BINDER_IPC
+-	tristate "Android Binder IPC Driver"
++	bool "Android Binder IPC Driver"
+ 	depends on MMU
+ 	depends on NET
+ 	default n
+@@ -28,8 +28,8 @@ config ANDROID_BINDER_IPC_RUST
+ 	  between said processes.
+ 
+ config ANDROID_BINDERFS
+-	tristate "Android Binderfs filesystem"
+-	depends on (ANDROID_BINDER_IPC=y) || (ANDROID_BINDER_IPC=m && m)
++	bool "Android Binderfs filesystem"
++	depends on ANDROID_BINDER_IPC
+ 	default n
+ 	help
+ 	  Binderfs is a pseudo-filesystem for the Android Binder IPC driver
+diff --git a/drivers/android/Makefile b/drivers/android/Makefile
+index 81ac068..e0c650d 100644
+--- a/drivers/android/Makefile
++++ b/drivers/android/Makefile
+@@ -1,8 +1,7 @@
+ # SPDX-License-Identifier: GPL-2.0-only
+ ccflags-y += -I$(src)			# needed for trace events
+ 
+-binder_linux-y := binder.o binder_alloc.o binder_netlink.o
+-obj-$(CONFIG_ANDROID_BINDER_IPC) += binder_linux.o
+-binder_linux-$(CONFIG_ANDROID_BINDERFS) += binderfs.o
+-binder_linux-$(CONFIG_ANDROID_BINDER_ALLOC_KUNIT_TEST) += binder_alloc_selftest.o
+-binder_linux-$(CONFIG_ANDROID_BINDER_IPC_RUST)   += binder/
++obj-$(CONFIG_ANDROID_BINDERFS)		+= binderfs.o
++obj-$(CONFIG_ANDROID_BINDER_IPC)	+= binder.o binder_alloc.o binder_netlink.o
++obj-$(CONFIG_ANDROID_BINDER_ALLOC_KUNIT_TEST)	+= tests/
++obj-$(CONFIG_ANDROID_BINDER_IPC_RUST)	+= binder/
+diff --git a/drivers/android/binder.c b/drivers/android/binder.c
+index 9422030..bc8bc9e 100644
+--- a/drivers/android/binder.c
++++ b/drivers/android/binder.c
+@@ -7181,20 +7181,7 @@ static int __init binder_init(void)
+ 	return ret;
+ }
+ 
+-module_init(binder_init);
+-/*
+- * binder will have no exit function since binderfs instances can be mounted
+- * multiple times and also in user namespaces finding and destroying them all
+- * is not feasible without introducing insane locking. Just ignoring existing
+- * instances on module unload also wouldn't work since we would loose track of
+- * what major numer was dynamically allocated and also what minor numbers are
+- * already given out. So this would get us into all kinds of issues with device
+- * number reuse. So simply don't allow unloading unless we are forced to do so.
+- */
+-
+-MODULE_AUTHOR("Google, Inc.");
+-MODULE_DESCRIPTION("Driver for Android binder device");
+-MODULE_LICENSE("GPL v2");
++device_initcall(binder_init);
+ 
+ #define CREATE_TRACE_POINTS
+ #include "binder_trace.h"
+diff --git a/drivers/android/binder_alloc.c b/drivers/android/binder_alloc.c
+index 2675b4e..e4488ad 100644
+--- a/drivers/android/binder_alloc.c
++++ b/drivers/android/binder_alloc.c
+@@ -39,7 +39,8 @@ enum {
+ };
+ static uint32_t binder_alloc_debug_mask = BINDER_DEBUG_USER_ERROR;
+ 
+-module_param_named(alloc_debug_mask, binder_alloc_debug_mask, uint, 0644);
++module_param_named(debug_mask, binder_alloc_debug_mask,
++		   uint, 0644);
+ 
+ #define binder_alloc_debug(mask, x...) \
+ 	do { \
+diff --git a/drivers/android/binder_alloc.h b/drivers/android/binder_alloc.h
+index 7edae3e..d6f1f6f 100644
+--- a/drivers/android/binder_alloc.h
++++ b/drivers/android/binder_alloc.h
+@@ -6,7 +6,6 @@
+ #ifndef _LINUX_BINDER_ALLOC_H
+ #define _LINUX_BINDER_ALLOC_H
+ 
+-#include <linux/kconfig.h>
+ #include <linux/rbtree.h>
+ #include <linux/list.h>
+ #include <linux/mm.h>
+diff --git a/drivers/android/binder_internal.h b/drivers/android/binder_internal.h
+index a723f84..342574b 100644
+--- a/drivers/android/binder_internal.h
++++ b/drivers/android/binder_internal.h
+@@ -4,7 +4,6 @@
+ #define _LINUX_BINDER_INTERNAL_H
+ 
+ #include <linux/fs.h>
+-#include <linux/kconfig.h>
+ #include <linux/list.h>
+ #include <linux/miscdevice.h>
+ #include <linux/mutex.h>
+@@ -77,7 +76,7 @@ extern const struct file_operations binder_fops;
+ 
+ extern char *binder_devices_param;
+ 
+-#if IS_ENABLED(CONFIG_ANDROID_BINDERFS)
++#ifdef CONFIG_ANDROID_BINDERFS
+ extern bool is_binderfs_device(const struct inode *inode);
+ extern struct dentry *binderfs_create_file(struct dentry *dir, const char *name,
+ 					   const struct file_operations *fops,
+@@ -96,7 +95,7 @@ static inline struct dentry *binderfs_create_file(struct dentry *dir,
+ }
+ #endif
+ 
+-#if IS_ENABLED(CONFIG_ANDROID_BINDERFS)
++#ifdef CONFIG_ANDROID_BINDERFS
+ extern int __init init_binderfs(void);
+ #else
+ static inline int __init init_binderfs(void)
+diff --git a/drivers/android/binderfs.c b/drivers/android/binderfs.c
+index 748e96c..1ca31b9 100644
+--- a/drivers/android/binderfs.c
++++ b/drivers/android/binderfs.c
+@@ -123,7 +123,7 @@ static int binderfs_binder_device_create(struct inode *ref_inode,
+ 	struct super_block *sb = ref_inode->i_sb;
+ 	struct binderfs_info *info = sb->s_fs_info;
+ #if defined(CONFIG_IPC_NS)
+-	bool use_reserve = (info->ipc_ns == show_init_ipc_ns());
++	bool use_reserve = (info->ipc_ns == &init_ipc_ns);
+ #else
+ 	bool use_reserve = true;
+ #endif
+@@ -390,7 +390,7 @@ static int binderfs_binder_ctl_create(struct super_block *sb)
+ 	struct dentry *root = sb->s_root;
+ 	struct binderfs_info *info = sb->s_fs_info;
+ #if defined(CONFIG_IPC_NS)
+-	bool use_reserve = (info->ipc_ns == show_init_ipc_ns());
++	bool use_reserve = (info->ipc_ns == &init_ipc_ns);
+ #else
+ 	bool use_reserve = true;
+ #endif
+@@ -642,7 +642,7 @@ static int binderfs_fill_super(struct super_block *sb, struct fs_context *fc)
+ 		return -ENOMEM;
+ 	info = sb->s_fs_info;
+ 
+-	info->ipc_ns = get_ipc_ns_exported(current->nsproxy->ipc_ns);
++	info->ipc_ns = get_ipc_ns(current->nsproxy->ipc_ns);
+ 
+ 	info->root_gid = make_kgid(sb->s_user_ns, 0);
+ 	if (!gid_valid(info->root_gid))
+diff --git a/drivers/base/firmware_loader/main.c b/drivers/base/firmware_loader/main.c
+index e0ed4a6..24213a0 100644
+--- a/drivers/base/firmware_loader/main.c
++++ b/drivers/base/firmware_loader/main.c
+@@ -471,8 +471,6 @@ static int fw_decompress_xz(struct device *dev, struct fw_priv *fw_priv,
+ static char fw_path_para[256];
+ static const char * const fw_path[] = {
+ 	fw_path_para,
+-	"/etc/firmware/" UTS_RELEASE,
+-	"/etc/firmware",
+ 	"/lib/firmware/updates/" UTS_RELEASE,
+ 	"/lib/firmware/updates",
+ 	"/lib/firmware/" UTS_RELEASE,
+diff --git a/drivers/cpufreq/cpufreq_conservative.c b/drivers/cpufreq/cpufreq_conservative.c
+index d6917da..02bfd46 100644
+--- a/drivers/cpufreq/cpufreq_conservative.c
++++ b/drivers/cpufreq/cpufreq_conservative.c
+@@ -28,8 +28,8 @@ struct cs_dbs_tuners {
+ };
+ 
+ /* Conservative governor macros */
+-#define DEF_FREQUENCY_UP_THRESHOLD		(63)
+-#define DEF_FREQUENCY_DOWN_THRESHOLD		(26)
++#define DEF_FREQUENCY_UP_THRESHOLD		(80)
++#define DEF_FREQUENCY_DOWN_THRESHOLD		(20)
+ #define DEF_FREQUENCY_STEP			(5)
+ #define DEF_SAMPLING_DOWN_FACTOR		(1)
+ #define MAX_SAMPLING_DOWN_FACTOR		(10)
+@@ -47,9 +47,9 @@ static inline unsigned int get_freq_step(struct cs_dbs_tuners *cs_tuners,
+ }
+ 
+ /*
+- * Every sampling_rate, we check, if current idle time is less than 37%
++ * Every sampling_rate, we check, if current idle time is less than 20%
+  * (default), then we try to increase frequency. Every sampling_rate *
+- * sampling_down_factor, we check, if current idle time is more than 74%
++ * sampling_down_factor, we check, if current idle time is more than 80%
+  * (default), then we try to decrease frequency
+  *
+  * Frequency updates happen at minimum steps of 5% (default) of maximum
+diff --git a/drivers/cpufreq/cpufreq_ondemand.c b/drivers/cpufreq/cpufreq_ondemand.c
+index 599f2ae..9942dbb 100644
+--- a/drivers/cpufreq/cpufreq_ondemand.c
++++ b/drivers/cpufreq/cpufreq_ondemand.c
+@@ -18,10 +18,10 @@
+ #include "cpufreq_ondemand.h"
+ 
+ /* On-demand governor macros */
+-#define DEF_FREQUENCY_UP_THRESHOLD		(63)
+-#define DEF_SAMPLING_DOWN_FACTOR		(100)
++#define DEF_FREQUENCY_UP_THRESHOLD		(80)
++#define DEF_SAMPLING_DOWN_FACTOR		(1)
+ #define MAX_SAMPLING_DOWN_FACTOR		(100000)
+-#define MICRO_FREQUENCY_UP_THRESHOLD		(70)
++#define MICRO_FREQUENCY_UP_THRESHOLD		(95)
+ #define MIN_FREQUENCY_UP_THRESHOLD		(1)
+ #define MAX_FREQUENCY_UP_THRESHOLD		(100)
+ 
+@@ -106,7 +106,7 @@ static void dbs_freq_increase(struct cpufreq_policy *policy, unsigned int freq)
+ }
+ 
+ /*
+- * Every sampling_rate, we check, if current idle time is less than 37%
++ * Every sampling_rate, we check, if current idle time is less than 20%
+  * (default), then we try to increase frequency. Else, we adjust the frequency
+  * proportional to load.
+  */
+diff --git a/drivers/extcon/Kconfig b/drivers/extcon/Kconfig
+index ca1ad4a..68d9df7 100644
+--- a/drivers/extcon/Kconfig
++++ b/drivers/extcon/Kconfig
+@@ -228,11 +228,4 @@ config EXTCON_RTK_TYPE_C
+ 	  The DHC (Digital Home Hub) RTD series SoC contains a type c module.
+ 	  This driver will detect the status of the type-c port.
+ 
+-config EXTCON_STEAMDECK
+-	tristate "Steam Deck extcon support"
+-	depends on MFD_STEAMDECK
+-	help
+-	  Say Y here to enable support of USB Type C cable detection extcon
+-	  support on Steam Deck devices
+-
+ endif
+diff --git a/drivers/extcon/Makefile b/drivers/extcon/Makefile
+index 770dceb..6482f2b 100644
+--- a/drivers/extcon/Makefile
++++ b/drivers/extcon/Makefile
+@@ -28,4 +28,3 @@ obj-$(CONFIG_EXTCON_USB_GPIO)	+= extcon-usb-gpio.o
+ obj-$(CONFIG_EXTCON_USBC_CROS_EC) += extcon-usbc-cros-ec.o
+ obj-$(CONFIG_EXTCON_USBC_TUSB320) += extcon-usbc-tusb320.o
+ obj-$(CONFIG_EXTCON_RTK_TYPE_C) += extcon-rtk-type-c.o
+-obj-$(CONFIG_EXTCON_STEAMDECK)  += extcon-steamdeck.o
+diff --git a/drivers/extcon/extcon-steamdeck.c b/drivers/extcon/extcon-steamdeck.c
+deleted file mode 100644
+index 49cb5d3..0000000
+--- a/drivers/extcon/extcon-steamdeck.c
++++ /dev/null
+@@ -1,180 +0,0 @@
+-
+-#include <linux/acpi.h>
+-#include <linux/platform_device.h>
+-#include <linux/extcon-provider.h>
+-
+-#define ACPI_STEAMDECK_NOTIFY_STATUS	0x80
+-
+-/* 0 - port connected, 1 -port disconnected */
+-#define ACPI_STEAMDECK_PORT_CONNECT	BIT(0)
+-/* 0 - Upstream Facing Port, 1 - Downdstream Facing Port */
+-#define ACPI_STEAMDECK_CUR_DATA_ROLE	BIT(3)
+-/*
+- * Debouncing delay to allow negotiation process to settle. 2s value
+- * was arrived at via trial and error.
+- */
+-#define STEAMDECK_ROLE_SWITCH_DELAY	(msecs_to_jiffies(2000))
+-
+-struct steamdeck_extcon {
+-	struct acpi_device *adev;
+-	struct delayed_work role_work;
+-	struct extcon_dev *edev;
+-	struct device *dev;
+-};
+-
+-static int steamdeck_read_pdcs(struct steamdeck_extcon *sd, unsigned long long *pdcs)
+-{
+-	acpi_status status;
+-
+-	status = acpi_evaluate_integer(sd->adev->handle, "PDCS", NULL, pdcs);
+-	if (ACPI_FAILURE(status)) {
+-		dev_err(sd->dev, "PDCS evaluation failed: %s\n",
+-			acpi_format_exception(status));
+-		return -EIO;
+-	}
+-
+-	return 0;
+-}
+-
+-static void steamdeck_usb_role_work(struct work_struct *work)
+-{
+-	struct steamdeck_extcon *sd =
+-		container_of(work, struct steamdeck_extcon, role_work.work);
+-	unsigned long long pdcs;
+-	bool usb_host;
+-
+-	if (steamdeck_read_pdcs(sd, &pdcs))
+-		return;
+-
+-	/*
+-	 * We only care about these two
+-	 */
+-	pdcs &= ACPI_STEAMDECK_PORT_CONNECT | ACPI_STEAMDECK_CUR_DATA_ROLE;
+-
+-	/*
+-	 * For "connect" events our role is determined by a bit in
+-	 * PDCS, for "disconnect" we switch to being a gadget
+-	 * unconditionally. The thinking for the latter is we don't
+-	 * want to start acting as a USB host until we get
+-	 * confirmation from the firmware that we are a USB host
+-	 */
+-	usb_host = (pdcs & ACPI_STEAMDECK_PORT_CONNECT) ?
+-		pdcs & ACPI_STEAMDECK_CUR_DATA_ROLE : false;
+-
+-	dev_dbg(sd->dev, "USB role is %s\n", usb_host ? "host" : "device");
+-	WARN_ON(extcon_set_state_sync(sd->edev, EXTCON_USB_HOST,
+-				      usb_host));
+-
+-}
+-
+-static void steamdeck_notify(acpi_handle handle, u32 event, void *context)
+-{
+-	struct device *dev = context;
+-	struct steamdeck_extcon *sd = dev_get_drvdata(dev);
+-	unsigned long long pdcs;
+-	unsigned long delay;
+-
+-	switch (event) {
+-	case ACPI_STEAMDECK_NOTIFY_STATUS:
+-		if (steamdeck_read_pdcs(sd, &pdcs))
+-			return;
+-		/*
+-		 * We process "disconnect" events immediately and
+-		 * "connect" events with a delay to give the HW time
+-		 * to settle. For example attaching USB hub (at least
+-		 * for HW used for testing) will generate intermediary
+-		 * event with "host" bit not set, followed by the one
+-		 * that does have it set.
+-		 */
+-		delay = (pdcs & ACPI_STEAMDECK_PORT_CONNECT) ?
+-			STEAMDECK_ROLE_SWITCH_DELAY : 0;
+-
+-		queue_delayed_work(system_long_wq, &sd->role_work, delay);
+-		break;
+-	default:
+-		dev_warn(dev, "Unsupported event [0x%x]\n", event);
+-	}
+-}
+-
+-static void steamdeck_remove_notify_handler(void *data)
+-{
+-	struct steamdeck_extcon *sd = data;
+-
+-	acpi_remove_notify_handler(sd->adev->handle, ACPI_DEVICE_NOTIFY,
+-				   steamdeck_notify);
+-	cancel_delayed_work_sync(&sd->role_work);
+-}
+-
+-static const unsigned int steamdeck_extcon_cable[] = {
+-	EXTCON_USB,
+-	EXTCON_USB_HOST,
+-	EXTCON_CHG_USB_SDP,
+-	EXTCON_CHG_USB_CDP,
+-	EXTCON_CHG_USB_DCP,
+-	EXTCON_CHG_USB_ACA,
+-	EXTCON_NONE,
+-};
+-
+-static int steamdeck_extcon_probe(struct platform_device *pdev)
+-{
+-	struct device *dev = &pdev->dev;
+-	struct steamdeck_extcon *sd;
+-	acpi_status status;
+-	int ret;
+-
+-	sd = devm_kzalloc(dev, sizeof(*sd), GFP_KERNEL);
+-	if (!sd)
+-		return -ENOMEM;
+-
+-	INIT_DELAYED_WORK(&sd->role_work, steamdeck_usb_role_work);
+-	platform_set_drvdata(pdev, sd);
+-	sd->adev = ACPI_COMPANION(dev->parent);
+-	sd->dev  = dev;
+-	sd->edev = devm_extcon_dev_allocate(dev, steamdeck_extcon_cable);
+-	if (IS_ERR(sd->edev))
+-		return PTR_ERR(sd->edev);
+-
+-	ret = devm_extcon_dev_register(dev, sd->edev);
+-	if (ret < 0) {
+-		dev_err(dev, "Failed to register extcon device: %d\n", ret);
+-		return ret;
+-	}
+-
+-	/*
+-	 * Set initial role value
+-	 */
+-	queue_delayed_work(system_long_wq, &sd->role_work, 0);
+-	flush_delayed_work(&sd->role_work);
+-
+-	status = acpi_install_notify_handler(sd->adev->handle,
+-					     ACPI_DEVICE_NOTIFY,
+-					     steamdeck_notify,
+-					     dev);
+-	if (ACPI_FAILURE(status)) {
+-		dev_err(dev, "Error installing ACPI notify handler\n");
+-		return -EIO;
+-	}
+-
+-	ret = devm_add_action_or_reset(dev, steamdeck_remove_notify_handler,
+-				       sd);
+-	return ret;
+-}
+-
+-static const struct platform_device_id steamdeck_extcon_id_table[] = {
+-	{ .name = "steamdeck-extcon" },
+-	{}
+-};
+-MODULE_DEVICE_TABLE(platform, steamdeck_extcon_id_table);
+-
+-static struct platform_driver steamdeck_extcon_driver = {
+-	.probe = steamdeck_extcon_probe,
+-	.driver = {
+-		.name = "steamdeck-extcon",
+-	},
+-	.id_table = steamdeck_extcon_id_table,
+-};
+-module_platform_driver(steamdeck_extcon_driver);
+-
+-MODULE_AUTHOR("Andrey Smirnov <andrew.smirnov@gmail.com>");
+-MODULE_DESCRIPTION("Steam Deck extcon driver");
+-MODULE_LICENSE("GPL");
+diff --git a/drivers/hwmon/Kconfig b/drivers/hwmon/Kconfig
+index 3bddc41..fecff86 100644
+--- a/drivers/hwmon/Kconfig
++++ b/drivers/hwmon/Kconfig
+@@ -2247,17 +2247,6 @@ config SENSORS_SCH5636
+ 	  This driver can also be built as a module. If so, the module
+ 	  will be called sch5636.
+ 
+-config SENSORS_STEAMDECK
+-	tristate "Steam Deck EC sensors"
+-	depends on MFD_STEAMDECK
+-	help
+-	  If you say yes here you get support for the hardware
+-	  monitoring features exposed by EC firmware on Steam Deck
+-	  devices
+-
+-	  This driver can also be built as a module. If so, the module
+-	  will be called steamdeck-hwmon.
+-
+ config SENSORS_STTS751
+ 	tristate "ST Microelectronics STTS751"
+ 	depends on I2C
+diff --git a/drivers/hwmon/Makefile b/drivers/hwmon/Makefile
+index 9da4e68..1229b6b 100644
+--- a/drivers/hwmon/Makefile
++++ b/drivers/hwmon/Makefile
+@@ -227,7 +227,6 @@ obj-$(CONFIG_SENSORS_SMSC47M192)+= smsc47m192.o
+ obj-$(CONFIG_SENSORS_ALTERA_SOCFPGA_HWMON)	+= socfpga-hwmon.o
+ obj-$(CONFIG_SENSORS_SPARX5)	+= sparx5-temp.o
+ obj-$(CONFIG_SENSORS_SPD5118)	+= spd5118.o
+-obj-$(CONFIG_SENSORS_STEAMDECK) += steamdeck-hwmon.o
+ obj-$(CONFIG_SENSORS_STTS751)	+= stts751.o
+ obj-$(CONFIG_SENSORS_SURFACE_FAN)+= surface_fan.o
+ obj-$(CONFIG_SENSORS_SURFACE_TEMP)+= surface_temp.o
+diff --git a/drivers/hwmon/steamdeck-hwmon.c b/drivers/hwmon/steamdeck-hwmon.c
+deleted file mode 100644
+index 9d0a547..0000000
+--- a/drivers/hwmon/steamdeck-hwmon.c
++++ /dev/null
+@@ -1,294 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0+
+-/*
+- * Steam Deck EC sensors driver
+- *
+- * Copyright (C) 2021-2022 Valve Corporation
+- */
+-
+-#include <linux/acpi.h>
+-#include <linux/hwmon.h>
+-#include <linux/platform_device.h>
+-
+-#define STEAMDECK_HWMON_NAME	"steamdeck-hwmon"
+-
+-struct steamdeck_hwmon {
+-	struct acpi_device *adev;
+-};
+-
+-static long
+-steamdeck_hwmon_get(struct steamdeck_hwmon *sd, const char *method)
+-{
+-	unsigned long long val;
+-	if (ACPI_FAILURE(acpi_evaluate_integer(sd->adev->handle,
+-					       (char *)method, NULL, &val)))
+-		return -EIO;
+-
+-	return val;
+-}
+-
+-static int
+-steamdeck_hwmon_read(struct device *dev, enum hwmon_sensor_types type,
+-		     u32 attr, int channel, long *out)
+-{
+-	struct steamdeck_hwmon *sd = dev_get_drvdata(dev);
+-
+-	switch (type) {
+-	case hwmon_curr:
+-		if (attr != hwmon_curr_input)
+-			return -EOPNOTSUPP;
+-
+-		*out = steamdeck_hwmon_get(sd, "PDAM");
+-		if (*out < 0)
+-			return *out;
+-		break;
+-	case hwmon_in:
+-		if (attr != hwmon_in_input)
+-			return -EOPNOTSUPP;
+-
+-		*out = steamdeck_hwmon_get(sd, "PDVL");
+-		if (*out < 0)
+-			return *out;
+-		break;
+-	case hwmon_temp:
+-		if (attr != hwmon_temp_input)
+-			return -EOPNOTSUPP;
+-
+-		*out = steamdeck_hwmon_get(sd, "BATT");
+-		if (*out < 0)
+-			return *out;
+-		/*
+-		 * Assuming BATT returns deg C we need to mutiply it
+-		 * by 1000 to convert to mC
+-		 */
+-		*out *= 1000;
+-		break;
+-	case hwmon_fan:
+-		switch (attr) {
+-		case hwmon_fan_input:
+-			*out = steamdeck_hwmon_get(sd, "FANR");
+-			if (*out < 0)
+-				return *out;
+-			break;
+-		case hwmon_fan_target:
+-			*out = steamdeck_hwmon_get(sd, "FSSR");
+-			if (*out < 0)
+-				return *out;
+-			break;
+-		case hwmon_fan_fault:
+-			*out = steamdeck_hwmon_get(sd, "FANC");
+-			if (*out < 0)
+-				return *out;
+-			/*
+-			 * FANC (Fan check):
+-			 * 0: Abnormal
+-			 * 1: Normal
+-			 */
+-			*out = !*out;
+-			break;
+-		default:
+-			return -EOPNOTSUPP;
+-		}
+-		break;
+-	default:
+-		return -EOPNOTSUPP;
+-	}
+-
+-	return 0;
+-}
+-
+-static int
+-steamdeck_hwmon_read_string(struct device *dev, enum hwmon_sensor_types type,
+-			    u32 attr, int channel, const char **str)
+-{
+-	switch (type) {
+-		/*
+-		 * These two aren't, strictly speaking, measured. EC
+-		 * firmware just reports what PD negotiation resulted
+-		 * in.
+-		 */
+-	case hwmon_curr:
+-		*str = "PD Contract Current";
+-		break;
+-	case hwmon_in:
+-		*str = "PD Contract Voltage";
+-		break;
+-	case hwmon_temp:
+-		*str = "Battery Temp";
+-		break;
+-	case hwmon_fan:
+-		*str = "System Fan";
+-		break;
+-	default:
+-		return -EOPNOTSUPP;
+-	}
+-
+-	return 0;
+-}
+-
+-static int
+-steamdeck_hwmon_write(struct device *dev, enum hwmon_sensor_types type,
+-		      u32 attr, int channel, long val)
+-{
+-	struct steamdeck_hwmon *sd = dev_get_drvdata(dev);
+-
+-	if (type != hwmon_fan ||
+-	    attr != hwmon_fan_target)
+-		return -EOPNOTSUPP;
+-
+-	val = clamp_val(val, 0, 7300);
+-
+-	if (ACPI_FAILURE(acpi_execute_simple_method(sd->adev->handle,
+-						    "FANS", val)))
+-		return -EIO;
+-
+-	return 0;
+-}
+-
+-static umode_t
+-steamdeck_hwmon_is_visible(const void *data, enum hwmon_sensor_types type,
+-			   u32 attr, int channel)
+-{
+-	if (type == hwmon_fan &&
+-	    attr == hwmon_fan_target)
+-		return 0644;
+-
+-	return 0444;
+-}
+-
+-static const struct hwmon_channel_info *steamdeck_hwmon_info[] = {
+-	HWMON_CHANNEL_INFO(in,
+-			   HWMON_I_INPUT | HWMON_I_LABEL),
+-	HWMON_CHANNEL_INFO(curr,
+-			   HWMON_C_INPUT | HWMON_C_LABEL),
+-	HWMON_CHANNEL_INFO(temp,
+-			   HWMON_T_INPUT | HWMON_T_LABEL),
+-	HWMON_CHANNEL_INFO(fan,
+-			   HWMON_F_INPUT | HWMON_F_LABEL |
+-			   HWMON_F_TARGET | HWMON_F_FAULT),
+-	NULL
+-};
+-
+-static const struct hwmon_ops steamdeck_hwmon_ops = {
+-	.is_visible = steamdeck_hwmon_is_visible,
+-	.read = steamdeck_hwmon_read,
+-	.read_string = steamdeck_hwmon_read_string,
+-	.write = steamdeck_hwmon_write,
+-};
+-
+-static const struct hwmon_chip_info steamdeck_hwmon_chip_info = {
+-	.ops = &steamdeck_hwmon_ops,
+-	.info = steamdeck_hwmon_info,
+-};
+-
+-
+-static ssize_t
+-steamdeck_hwmon_simple_store(struct device *dev, const char *buf, size_t count,
+-			     const char *method,
+-			     unsigned long upper_limit)
+-{
+-	struct steamdeck_hwmon *sd = dev_get_drvdata(dev);
+-	unsigned long value;
+-
+-	if (kstrtoul(buf, 10, &value) || value >= upper_limit)
+-		return -EINVAL;
+-
+-	if (ACPI_FAILURE(acpi_execute_simple_method(sd->adev->handle,
+-						    (char *)method, value)))
+-		return -EIO;
+-
+-	return count;
+-}
+-
+-static ssize_t
+-steamdeck_hwmon_simple_show(struct device *dev, char *buf,
+-			    const char *method)
+-{
+-	struct steamdeck_hwmon *sd = dev_get_drvdata(dev);
+-	unsigned long value;
+-
+-	value = steamdeck_hwmon_get(sd, method);
+-	if (value < 0)
+-		return value;
+-
+-	return sprintf(buf, "%ld\n", value);
+-}
+-
+-#define STEAMDECK_HWMON_ATTR_RW(_name, _set_method, _get_method,	\
+-				_upper_limit)				\
+-	static ssize_t _name##_show(struct device *dev,			\
+-				    struct device_attribute *attr,	\
+-				    char *buf)				\
+-	{								\
+-		return steamdeck_hwmon_simple_show(dev, buf,		\
+-						   _get_method);	\
+-	}								\
+-	static ssize_t _name##_store(struct device *dev,		\
+-				     struct device_attribute *attr,	\
+-				     const char *buf, size_t count)	\
+-	{								\
+-		return steamdeck_hwmon_simple_store(dev, buf, count,	\
+-						    _set_method,	\
+-						    _upper_limit);	\
+-	}								\
+-	static DEVICE_ATTR_RW(_name)
+-
+-STEAMDECK_HWMON_ATTR_RW(max_battery_charge_level, "FCBL", "SFBL", 101);
+-STEAMDECK_HWMON_ATTR_RW(max_battery_charge_rate,  "CHGR", "GCHR", 101);
+-
+-static struct attribute *steamdeck_hwmon_attributes[] = {
+-	&dev_attr_max_battery_charge_level.attr,
+-	&dev_attr_max_battery_charge_rate.attr,
+-	NULL
+-};
+-
+-static const struct attribute_group steamdeck_hwmon_group = {
+-	.attrs = steamdeck_hwmon_attributes,
+-};
+-
+-static const struct attribute_group *steamdeck_hwmon_groups[] = {
+-	&steamdeck_hwmon_group,
+-	NULL
+-};
+-
+-static int steamdeck_hwmon_probe(struct platform_device *pdev)
+-{
+-	struct device *dev = &pdev->dev;
+-	struct steamdeck_hwmon *sd;
+-	struct device *hwmon;
+-
+-	sd = devm_kzalloc(dev, sizeof(*sd), GFP_KERNEL);
+-	if (!sd)
+-		return -ENOMEM;
+-
+-	sd->adev = ACPI_COMPANION(dev->parent);
+-	hwmon = devm_hwmon_device_register_with_info(dev,
+-						     "steamdeck_hwmon",
+-						     sd,
+-						     &steamdeck_hwmon_chip_info,
+-						     steamdeck_hwmon_groups);
+-	if (IS_ERR(hwmon)) {
+-		dev_err(dev, "Failed to register HWMON device");
+-		return PTR_ERR(hwmon);
+-	}
+-
+-	return 0;
+-}
+-
+-static const struct platform_device_id steamdeck_hwmon_id_table[] = {
+-	{ .name = STEAMDECK_HWMON_NAME },
+-	{}
+-};
+-MODULE_DEVICE_TABLE(platform, steamdeck_hwmon_id_table);
+-
+-static struct platform_driver steamdeck_hwmon_driver = {
+-	.probe = steamdeck_hwmon_probe,
+-	.driver = {
+-		.name = STEAMDECK_HWMON_NAME,
+-	},
+-	.id_table = steamdeck_hwmon_id_table,
+-};
+-module_platform_driver(steamdeck_hwmon_driver);
+-
+-MODULE_AUTHOR("Andrey Smirnov <andrew.smirnov@gmail.com>");
+-MODULE_DESCRIPTION("Steam Deck EC sensors driver");
+-MODULE_LICENSE("GPL");
+diff --git a/drivers/input/evdev.c b/drivers/input/evdev.c
+index cc37779..8bfaaa4 100644
+--- a/drivers/input/evdev.c
++++ b/drivers/input/evdev.c
+@@ -47,7 +47,6 @@ struct evdev_client {
+ 	struct fasync_struct *fasync;
+ 	struct evdev *evdev;
+ 	struct list_head node;
+-	struct rcu_head rcu;
+ 	enum input_clock_type clk_type;
+ 	bool revoked;
+ 	unsigned long *evmasks[EV_CNT];
+@@ -374,22 +373,13 @@ static void evdev_attach_client(struct evdev *evdev,
+ 	spin_unlock(&evdev->client_lock);
+ }
+ 
+-static void evdev_reclaim_client(struct rcu_head *rp)
+-{
+-	struct evdev_client *client = container_of(rp, struct evdev_client, rcu);
+-	unsigned int i;
+-	for (i = 0; i < EV_CNT; ++i)
+-		bitmap_free(client->evmasks[i]);
+-	kvfree(client);
+-}
+-
+ static void evdev_detach_client(struct evdev *evdev,
+ 				struct evdev_client *client)
+ {
+ 	spin_lock(&evdev->client_lock);
+ 	list_del_rcu(&client->node);
+ 	spin_unlock(&evdev->client_lock);
+-	call_rcu(&client->rcu, evdev_reclaim_client);
++	synchronize_rcu();
+ }
+ 
+ static int evdev_open_device(struct evdev *evdev)
+@@ -442,6 +432,7 @@ static int evdev_release(struct inode *inode, struct file *file)
+ {
+ 	struct evdev_client *client = file->private_data;
+ 	struct evdev *evdev = client->evdev;
++	unsigned int i;
+ 
+ 	mutex_lock(&evdev->mutex);
+ 
+@@ -453,6 +444,11 @@ static int evdev_release(struct inode *inode, struct file *file)
+ 
+ 	evdev_detach_client(evdev, client);
+ 
++	for (i = 0; i < EV_CNT; ++i)
++		bitmap_free(client->evmasks[i]);
++
++	kvfree(client);
++
+ 	evdev_close_device(evdev);
+ 
+ 	return 0;
+@@ -495,6 +491,7 @@ static int evdev_open(struct inode *inode, struct file *file)
+ 
+  err_free_client:
+ 	evdev_detach_client(evdev, client);
++	kvfree(client);
+ 	return error;
+ }
+ 
+diff --git a/drivers/leds/Kconfig b/drivers/leds/Kconfig
+index ed7e27f..d0d3182 100644
+--- a/drivers/leds/Kconfig
++++ b/drivers/leds/Kconfig
+@@ -1042,13 +1042,6 @@ config LEDS_ACER_A500
+ 	  This option enables support for the Power Button LED of
+ 	  Acer Iconia Tab A500.
+ 
+-config LEDS_STEAMDECK
+-	tristate "LED support for Steam Deck"
+-	depends on LEDS_CLASS && MFD_STEAMDECK
+-	help
+-	  This option enabled support for the status LED (next to the
+-	  power button) on Steam Deck
+-
+ source "drivers/leds/blink/Kconfig"
+ 
+ comment "Flash and Torch LED drivers"
+diff --git a/drivers/leds/Makefile b/drivers/leds/Makefile
+index 6693db4..a68244b 100644
+--- a/drivers/leds/Makefile
++++ b/drivers/leds/Makefile
+@@ -88,7 +88,6 @@ obj-$(CONFIG_LEDS_QNAP_MCU)		+= leds-qnap-mcu.o
+ obj-$(CONFIG_LEDS_REGULATOR)		+= leds-regulator.o
+ obj-$(CONFIG_LEDS_SC27XX_BLTC)		+= leds-sc27xx-bltc.o
+ obj-$(CONFIG_LEDS_ST1202)		+= leds-st1202.o
+-obj-$(CONFIG_LEDS_STEAMDECK)		+= leds-steamdeck.o
+ obj-$(CONFIG_LEDS_SUN50I_A100)		+= leds-sun50i-a100.o
+ obj-$(CONFIG_LEDS_SUNFIRE)		+= leds-sunfire.o
+ obj-$(CONFIG_LEDS_SYSCON)		+= leds-syscon.o
+diff --git a/drivers/leds/leds-steamdeck.c b/drivers/leds/leds-steamdeck.c
+deleted file mode 100644
+index 56d31d2..0000000
+--- a/drivers/leds/leds-steamdeck.c
++++ /dev/null
+@@ -1,74 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0+
+-
+-/*
+- * Steam Deck EC MFD LED cell driver
+- *
+- * Copyright (C) 2021-2022 Valve Corporation
+- *
+- */
+-
+-#include <linux/acpi.h>
+-#include <linux/leds.h>
+-#include <linux/platform_device.h>
+-
+-struct steamdeck_led {
+-	struct acpi_device *adev;
+-	struct led_classdev cdev;
+-};
+-
+-static int steamdeck_leds_brightness_set(struct led_classdev *cdev,
+-					 enum led_brightness value)
+-{
+-	struct steamdeck_led *sd = container_of(cdev, struct steamdeck_led,
+-						cdev);
+-
+-	if (ACPI_FAILURE(acpi_execute_simple_method(sd->adev->handle,
+-						    "CHBV", value)))
+-		return -EIO;
+-
+-	return 0;
+-}
+-
+-static int steamdeck_leds_probe(struct platform_device *pdev)
+-{
+-	struct device *dev = &pdev->dev;
+-	struct steamdeck_led *sd;
+-	int ret;
+-
+-	sd = devm_kzalloc(dev, sizeof(*sd), GFP_KERNEL);
+-	if (!sd)
+-		return -ENOMEM;
+-
+-	sd->adev = ACPI_COMPANION(dev->parent);
+-
+-	sd->cdev.name = "status:white";
+-	sd->cdev.brightness_set_blocking = steamdeck_leds_brightness_set;
+-	sd->cdev.max_brightness = 100;
+-
+-	ret = devm_led_classdev_register(dev, &sd->cdev);
+-	if (ret) {
+-		dev_err(dev, "Failed to register LEDs device: %d\n", ret);
+-		return ret;
+-	}
+-
+-	return 0;
+-}
+-
+-static const struct platform_device_id steamdeck_leds_id_table[] = {
+-	{ .name = "steamdeck-leds" },
+-	{}
+-};
+-MODULE_DEVICE_TABLE(platform, steamdeck_leds_id_table);
+-
+-static struct platform_driver steamdeck_leds_driver = {
+-	.probe = steamdeck_leds_probe,
+-	.driver = {
+-		.name = "steamdeck-leds",
+-	},
+-	.id_table = steamdeck_leds_id_table,
+-};
+-module_platform_driver(steamdeck_leds_driver);
+-
+-MODULE_AUTHOR("Andrey Smirnov <andrew.smirnov@gmail.com>");
+-MODULE_DESCRIPTION("Steam Deck LEDs driver");
+-MODULE_LICENSE("GPL");
+diff --git a/drivers/md/dm-crypt.c b/drivers/md/dm-crypt.c
+index 4fb84cd..df1a4d0 100644
+--- a/drivers/md/dm-crypt.c
++++ b/drivers/md/dm-crypt.c
+@@ -3238,9 +3238,6 @@ static int crypt_ctr(struct dm_target *ti, unsigned int argc, char **argv)
+ 			goto bad;
+ 	}
+ 
+-	set_bit(DM_CRYPT_NO_READ_WORKQUEUE, &cc->flags);
+-	set_bit(DM_CRYPT_NO_WRITE_WORKQUEUE, &cc->flags);
+-
+ 	ret = crypt_ctr_cipher(ti, argv[0], argv[1]);
+ 	if (ret < 0)
+ 		goto bad;
+diff --git a/drivers/mfd/Kconfig b/drivers/mfd/Kconfig
+index 477a07c..857ca3b 100644
+--- a/drivers/mfd/Kconfig
++++ b/drivers/mfd/Kconfig
+@@ -2580,16 +2580,5 @@ config MFD_MAX7360
+ 	  additional drivers must be enabled in order to use the functionality
+ 	  of the device.
+ 
+-config MFD_STEAMDECK
+-	tristate "Valve Steam Deck"
+-	select MFD_CORE
+-	depends on ACPI
+-	depends on X86_64 || COMPILE_TEST
+-	help
+-	  This driver registers various MFD cells that expose aspects
+-	  of Steam Deck specific ACPI functionality.
+-
+-	  Say N here, unless you are running on Steam Deck hardware.
+-
+ endmenu
+ endif
+diff --git a/drivers/mfd/Makefile b/drivers/mfd/Makefile
+index 948b18c..72d3944 100644
+--- a/drivers/mfd/Makefile
++++ b/drivers/mfd/Makefile
+@@ -304,5 +304,3 @@ obj-$(CONFIG_MFD_RSMU_SPI)	+= rsmu_spi.o rsmu_core.o
+ obj-$(CONFIG_MFD_UPBOARD_FPGA)	+= upboard-fpga.o
+ 
+ obj-$(CONFIG_MFD_LOONGSON_SE)	+= loongson-se.o
+-
+-obj-$(CONFIG_MFD_STEAMDECK)	+= steamdeck.o
+diff --git a/drivers/mfd/steamdeck.c b/drivers/mfd/steamdeck.c
+deleted file mode 100644
+index a60fa7d..0000000
+--- a/drivers/mfd/steamdeck.c
++++ /dev/null
+@@ -1,147 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0+
+-
+-/*
+- * Steam Deck EC MFD core driver
+- *
+- * Copyright (C) 2021-2022 Valve Corporation
+- *
+- */
+-
+-#include <linux/acpi.h>
+-#include <linux/platform_device.h>
+-#include <linux/mfd/core.h>
+-
+-#define STEAMDECK_STA_OK			\
+-	(ACPI_STA_DEVICE_ENABLED |		\
+-	 ACPI_STA_DEVICE_PRESENT |		\
+-	 ACPI_STA_DEVICE_FUNCTIONING)
+-
+-struct steamdeck {
+-	struct acpi_device *adev;
+-	struct device *dev;
+-};
+-
+-#define STEAMDECK_ATTR_RO(_name, _method)				\
+-	static ssize_t _name##_show(struct device *dev,			\
+-				    struct device_attribute *attr,	\
+-				    char *buf)				\
+-	{								\
+-		struct steamdeck *sd = dev_get_drvdata(dev);		\
+-		unsigned long long val;					\
+-									\
+-		if (ACPI_FAILURE(acpi_evaluate_integer(			\
+-					 sd->adev->handle,		\
+-					 _method, NULL, &val)))		\
+-			return -EIO;					\
+-									\
+-		return sysfs_emit(buf, "%llu\n", val);			\
+-	}								\
+-	static DEVICE_ATTR_RO(_name)
+-
+-STEAMDECK_ATTR_RO(firmware_version, "PDFW");
+-STEAMDECK_ATTR_RO(board_id, "BOID");
+-
+-static ssize_t controller_board_power_store(struct device *dev,
+-					    struct device_attribute *attr,
+-					    const char *buf, size_t count)
+-{
+-	struct steamdeck *sd = dev_get_drvdata(dev);
+-	bool enabled;
+-	ssize_t ret = kstrtobool(buf, &enabled);
+-
+-	if (ret)
+-		return ret;
+-
+-	if (ACPI_FAILURE(acpi_execute_simple_method(sd->adev->handle,
+-						    "SCBP", enabled)))
+-		return -EIO;
+-
+-	return count;
+-}
+-static DEVICE_ATTR_WO(controller_board_power);
+-
+-static struct attribute *steamdeck_attrs[] = {
+-	&dev_attr_firmware_version.attr,
+-	&dev_attr_board_id.attr,
+-	&dev_attr_controller_board_power.attr,
+-	NULL
+-};
+-
+-ATTRIBUTE_GROUPS(steamdeck);
+-
+-static const struct mfd_cell steamdeck_cells[] = {
+-	{ .name = "steamdeck-hwmon"  },
+-	{ .name = "steamdeck-leds"   },
+-	{ .name = "steamdeck-extcon" },
+-};
+-
+-static void steamdeck_remove_sysfs_groups(void *data)
+-{
+-	struct steamdeck *sd = data;
+-
+-	sysfs_remove_groups(&sd->dev->kobj, steamdeck_groups);
+-}
+-
+-static int steamdeck_probe(struct platform_device *pdev)
+-{
+-	struct device *dev = &pdev->dev;
+-	unsigned long long sta;
+-	struct steamdeck *sd;
+-	acpi_status status;
+-	int ret;
+-
+-	sd = devm_kzalloc(dev, sizeof(*sd), GFP_KERNEL);
+-	if (!sd)
+-		return -ENOMEM;
+-	sd->adev = ACPI_COMPANION(dev);
+-	sd->dev = dev;
+-	platform_set_drvdata(pdev, sd);
+-
+-	status = acpi_evaluate_integer(sd->adev->handle, "_STA",
+-				       NULL, &sta);
+-	if (ACPI_FAILURE(status)) {
+-		dev_err(dev, "Status check failed (0x%x)\n", status);
+-		return -EINVAL;
+-	}
+-
+-	if ((sta & STEAMDECK_STA_OK) != STEAMDECK_STA_OK) {
+-		dev_err(dev, "Device is not ready\n");
+-		return -EINVAL;
+-	}
+-
+-	ret = sysfs_create_groups(&dev->kobj, steamdeck_groups);
+-	if (ret) {
+-		dev_err(dev, "Failed to create sysfs group\n");
+-		return ret;
+-	}
+-
+-	ret = devm_add_action_or_reset(dev, steamdeck_remove_sysfs_groups,
+-				       sd);
+-	if (ret) {
+-		dev_err(dev, "Failed to register devres action\n");
+-		return ret;
+-	}
+-
+-	return devm_mfd_add_devices(dev, PLATFORM_DEVID_NONE,
+-				    steamdeck_cells, ARRAY_SIZE(steamdeck_cells),
+-				    NULL, 0, NULL);
+-}
+-
+-static const struct acpi_device_id steamdeck_device_ids[] = {
+-	{ "VLV0100", 0 },
+-	{ "", 0 },
+-};
+-MODULE_DEVICE_TABLE(acpi, steamdeck_device_ids);
+-
+-static struct platform_driver steamdeck_driver = {
+-	.probe = steamdeck_probe,
+-	.driver = {
+-		.name = "steamdeck",
+-		.acpi_match_table = steamdeck_device_ids,
+-	},
+-};
+-module_platform_driver(steamdeck_driver);
+-
+-MODULE_AUTHOR("Andrey Smirnov <andrew.smirnov@gmail.com>");
+-MODULE_DESCRIPTION("Steam Deck EC MFD core driver");
+-MODULE_LICENSE("GPL");
+diff --git a/drivers/pci/quirks.c b/drivers/pci/quirks.c
+index 719f2bb..50fcb66 100644
+--- a/drivers/pci/quirks.c
++++ b/drivers/pci/quirks.c
+@@ -3782,107 +3782,6 @@ static void quirk_no_bus_reset(struct pci_dev *dev)
+ 	dev->dev_flags |= PCI_DEV_FLAGS_NO_BUS_RESET;
+ }
+ 
+-static bool acs_on_downstream;
+-static bool acs_on_multifunction;
+-
+-#define NUM_ACS_IDS 16
+-struct acs_on_id {
+-	unsigned short vendor;
+-	unsigned short device;
+-};
+-static struct acs_on_id acs_on_ids[NUM_ACS_IDS];
+-static u8 max_acs_id;
+-
+-static __init int pcie_acs_override_setup(char *p)
+-{
+-	if (!p)
+-		return -EINVAL;
+-
+-	while (*p) {
+-		if (!strncmp(p, "downstream", 10))
+-			acs_on_downstream = true;
+-		if (!strncmp(p, "multifunction", 13))
+-			acs_on_multifunction = true;
+-		if (!strncmp(p, "id:", 3)) {
+-			char opt[5];
+-			int ret;
+-			long val;
+-
+-			if (max_acs_id >= NUM_ACS_IDS - 1) {
+-				pr_warn("Out of PCIe ACS override slots (%d)\n",
+-						NUM_ACS_IDS);
+-				goto next;
+-			}
+-
+-			p += 3;
+-			snprintf(opt, 5, "%s", p);
+-			ret = kstrtol(opt, 16, &val);
+-			if (ret) {
+-				pr_warn("PCIe ACS ID parse error %d\n", ret);
+-				goto next;
+-			}
+-			acs_on_ids[max_acs_id].vendor = val;
+-
+-			p += strcspn(p, ":");
+-			if (*p != ':') {
+-				pr_warn("PCIe ACS invalid ID\n");
+-				goto next;
+-			}
+-
+-			p++;
+-			snprintf(opt, 5, "%s", p);
+-			ret = kstrtol(opt, 16, &val);
+-			if (ret) {
+-				pr_warn("PCIe ACS ID parse error %d\n", ret);
+-				goto next;
+-			}
+-			acs_on_ids[max_acs_id].device = val;
+-			max_acs_id++;
+-		}
+-next:
+-		p += strcspn(p, ",");
+-		if (*p == ',')
+-			p++;
+-	}
+-
+-	if (acs_on_downstream || acs_on_multifunction || max_acs_id)
+-		pr_warn("Warning: PCIe ACS overrides enabled; This may allow non-IOMMU protected peer-to-peer DMA\n");
+-
+-	return 0;
+-}
+-early_param("pcie_acs_override", pcie_acs_override_setup);
+-
+-static int pcie_acs_overrides(struct pci_dev *dev, u16 acs_flags)
+-{
+-	int i;
+-
+-	/* Never override ACS for legacy devices or devices with ACS caps */
+-	if (!pci_is_pcie(dev) ||
+-		pci_find_ext_capability(dev, PCI_EXT_CAP_ID_ACS))
+-			return -ENOTTY;
+-
+-	for (i = 0; i < max_acs_id; i++)
+-		if (acs_on_ids[i].vendor == dev->vendor &&
+-			acs_on_ids[i].device == dev->device)
+-				return 1;
+-
+-	switch (pci_pcie_type(dev)) {
+-	case PCI_EXP_TYPE_DOWNSTREAM:
+-	case PCI_EXP_TYPE_ROOT_PORT:
+-		if (acs_on_downstream)
+-			return 1;
+-		break;
+-	case PCI_EXP_TYPE_ENDPOINT:
+-	case PCI_EXP_TYPE_UPSTREAM:
+-	case PCI_EXP_TYPE_LEG_END:
+-	case PCI_EXP_TYPE_RC_END:
+-		if (acs_on_multifunction && dev->multifunction)
+-			return 1;
+-	}
+-
+-	return -ENOTTY;
+-}
+-
+ /*
+  * After asserting Secondary Bus Reset to downstream devices via a GB10
+  * Root Port, the link may not retrain correctly.
+@@ -5381,8 +5280,6 @@ static const struct pci_dev_acs_enabled {
+ 	{ PCI_VENDOR_ID_ZHAOXIN, PCI_ANY_ID, pci_quirk_zhaoxin_pcie_ports_acs },
+ 	/* Wangxun nics */
+ 	{ PCI_VENDOR_ID_WANGXUN, PCI_ANY_ID, pci_quirk_wangxun_nic_acs },
+-	/* ACS override */
+-	{ PCI_ANY_ID, PCI_ANY_ID, pcie_acs_overrides },
+ 	{ 0 }
+ };
+ 
+diff --git a/fs/file.c b/fs/file.c
+index fcc33e7..4364cfe 100644
+--- a/fs/file.c
++++ b/fs/file.c
+@@ -886,7 +886,6 @@ struct file *file_close_fd(unsigned int fd)
+ 
+ 	return file;
+ }
+-EXPORT_SYMBOL(file_close_fd);
+ 
+ void do_close_on_exec(struct files_struct *files)
+ {
+diff --git a/include/linux/ipc_namespace.h b/include/linux/ipc_namespace.h
+index 5bf174d..12faca2 100644
+--- a/include/linux/ipc_namespace.h
++++ b/include/linux/ipc_namespace.h
+@@ -128,9 +128,6 @@ extern int mq_init_ns(struct ipc_namespace *ns);
+ static inline int mq_init_ns(struct ipc_namespace *ns) { return 0; }
+ #endif
+ 
+-extern struct ipc_namespace *get_ipc_ns_exported(struct ipc_namespace *ns);
+-extern struct ipc_namespace *show_init_ipc_ns(void);
+-
+ #if defined(CONFIG_IPC_NS)
+ static inline struct ipc_namespace *to_ipc_ns(struct ns_common *ns)
+ {
+diff --git a/include/net/netfilter/nf_flow_table.h b/include/net/netfilter/nf_flow_table.h
+index 68fcaeb..5b611ef 100644
+--- a/include/net/netfilter/nf_flow_table.h
++++ b/include/net/netfilter/nf_flow_table.h
+@@ -330,11 +330,6 @@ void nf_flow_table_free(struct nf_flowtable *flow_table);
+ 
+ void flow_offload_teardown(struct flow_offload *flow);
+ 
+-int nf_flow_table_iterate(struct nf_flowtable *flow_table,
+-                      void (*iter)(struct nf_flowtable *flowtable,
+-                                   struct flow_offload *flow, void *data),
+-                      void *data);
+-
+ void nf_flow_snat_port(const struct flow_offload *flow,
+ 		       struct sk_buff *skb, unsigned int thoff,
+ 		       u8 protocol, enum flow_offload_tuple_dir dir);
+diff --git a/include/net/netfilter/nf_nat_fullcone.h b/include/net/netfilter/nf_nat_fullcone.h
+deleted file mode 100644
+index bfb4791..0000000
+--- a/include/net/netfilter/nf_nat_fullcone.h
++++ /dev/null
+@@ -1,156 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-
+-/*
+- * Nftables NAT extension: fullcone expression support library header
+- *
+- * Copyright (c) 2018 Chion Tang <tech@chionlab.moe>
+- *   Original xt_FULLCONENAT and related iptables extension author
+- * Copyright (c) 2019-2022 GitHub/llccd Twitter/@gNodeB
+- *   Added IPv6 support for xt_FULLCONENAT and ip6tables extension
+- *   Ported to recent kernel versions
+- * Copyright (c) 2022 Syrone Wong <wong.syrone@gmail.com>
+- *   Massively rewrite the whole module, split the original code into library and nftables 'fullcone' expression module
+- */
+-#ifndef _NF_NAT_FULLCONE_H_
+-#define _NF_NAT_FULLCONE_H_
+-
+-#include <linux/version.h>
+-#include <linux/skbuff.h>
+-#include <linux/list.h>
+-#include <linux/inetdevice.h>
+-#include <linux/netfilter/nf_tables.h>
+-
+-#include <net/netfilter/nf_nat.h>
+-#include <net/netfilter/nf_conntrack.h>
+-#include <net/netfilter/nf_conntrack_zones.h>
+-#include <net/netfilter/nf_conntrack_tuple.h>
+-#include <net/netfilter/nf_conntrack_core.h>
+-#include <net/netfilter/nf_conntrack_ecache.h>
+-
+-#ifndef NF_NAT_RANGE_PROTO_RANDOM_FULLY
+-#define NF_NAT_RANGE_PROTO_RANDOM_FULLY (1 << 4)
+-#endif
+-
+-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 10, 0)
+-static inline int nf_ct_netns_get(struct net *net, u8 nfproto)
+-{
+-	return 0;
+-}
+-
+-static inline void nf_ct_netns_put(struct net *net, u8 nfproto)
+-{
+-}
+-#endif
+-
+-/**
+- * enum nft_fullcone_attributes - nf_tables fullcone expression netlink attributes
+- *
+- * @NFTA_FULLCONE_REG_PROTO_MIN: source register of proto range start (NLA_U32: nft_registers)
+- * @NFTA_FULLCONE_REG_PROTO_MAX: source register of proto range end (NLA_U32: nft_registers)
+- * @NFTA_FULLCONE_FLAGS: NAT flags (see NF_NAT_RANGE_* in linux/netfilter/nf_nat.h) (NLA_U32)
+- */
+-enum nft_fullcone_attributes {
+-	NFTA_FULLCONE_UNSPEC,
+-	NFTA_FULLCONE_REG_PROTO_MIN,
+-	NFTA_FULLCONE_REG_PROTO_MAX,
+-	NFTA_FULLCONE_FLAGS,
+-	__NFTA_FULLCONE_MAX
+-};
+-#define NFTA_FULLCONE_MAX		(__NFTA_FULLCONE_MAX - 1)
+-
+-/* fullcone specific data structures */
+-
+-struct nat_mapping_original_tuple {
+-	struct nf_conntrack_tuple tuple;
+-
+-	struct list_head node;
+-};
+-
+-struct nat_mapping {
+-	uint16_t port;		/* external source port */
+-	__be32 addr;		/* external source ip address */
+-
+-	__be32 int_addr;	/* internal source ip address */
+-	uint16_t int_port;	/* internal source port */
+-
+-	int refer_count;	/* how many references linked to this mapping
+-				 * aka. length of original_tuple_list */
+-
+-	struct list_head original_tuple_list;
+-
+-	struct hlist_node node_by_ext_port;
+-	struct hlist_node node_by_int_src;
+-
+-};
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-struct nat_mapping6 {
+-	uint16_t port;		/* external source port */
+-	union nf_inet_addr addr;	/* external source ip address */
+-
+-	union nf_inet_addr int_addr;	/* internal source ip address */
+-	uint16_t int_port;	/* internal source port */
+-
+-	int refer_count;	/* how many references linked to this mapping
+-				 * aka. length of original_tuple_list */
+-
+-	struct list_head original_tuple_list;
+-
+-	struct hlist_node node_by_ext_port;
+-	struct hlist_node node_by_int_src;
+-
+-};
+-#endif
+-
+-struct tuple_list {
+-	struct nf_conntrack_tuple tuple_original;
+-	struct nf_conntrack_tuple tuple_reply;
+-	struct list_head list;
+-};
+-
+-/* fullcone specific data structures end */
+-
+-// NOTE: declaration listed here must use EXPORT_SYMBOL_*
+-
+-unsigned int nf_nat_fullcone_ipv4(struct sk_buff *skb, unsigned int hooknum,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				  struct nf_nat_range2 *range,
+-#else
+-				  struct nf_nat_range *range,
+-#endif
+-				  const struct net_device *out);
+-
+-unsigned int nf_nat_fullcone_ipv6(struct sk_buff *skb, unsigned int hooknum,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				  struct nf_nat_range2 *range,
+-#else
+-				  struct nf_nat_range *range,
+-#endif
+-				  const struct net_device *out);
+-
+-void nf_nat_fullcone_handle_dying_tuples(void);
+-void nf_nat_fullcone_destroy_mappings(void);
+-void nf_nat_fullcone_dying_tuple_list_add(struct list_head *new_dying);
+-
+-/*
+- * For [FUTURE] usage
+- *
+- * from https://elixir.bootlin.com/linux/v5.15.32/source/net/netfilter/xt_nat.c#L37
+-static void xt_nat_convert_range(struct nf_nat_range2 *dst,
+-				 const struct nf_nat_ipv4_range *src)
+-{
+-	memset(&dst->min_addr, 0, sizeof(dst->min_addr));
+-	memset(&dst->max_addr, 0, sizeof(dst->max_addr));
+-	// base_proto is nf_nat_range2 specific
+-	memset(&dst->base_proto, 0, sizeof(dst->base_proto));
+-
+-	dst->flags	 = src->flags;
+-	dst->min_addr.ip = src->min_ip;
+-	dst->max_addr.ip = src->max_ip;
+-	dst->min_proto	 = src->min;
+-	dst->max_proto	 = src->max;
+-}
+- *
+- */
+-
+-#endif /*_NF_NAT_FULLCONE_H_ */
+diff --git a/include/uapi/linux/netfilter/xt_FLOWOFFLOAD.h b/include/uapi/linux/netfilter/xt_FLOWOFFLOAD.h
+deleted file mode 100644
+index 5841bbe..0000000
+--- a/include/uapi/linux/netfilter/xt_FLOWOFFLOAD.h
++++ /dev/null
+@@ -1,17 +0,0 @@
+-/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+-#ifndef _XT_FLOWOFFLOAD_H
+-#define _XT_FLOWOFFLOAD_H
+-
+-#include <linux/types.h>
+-
+-enum {
+-	XT_FLOWOFFLOAD_HW	= 1 << 0,
+-
+-	XT_FLOWOFFLOAD_MASK	= XT_FLOWOFFLOAD_HW
+-};
+-
+-struct xt_flowoffload_target_info {
+-	__u32 flags;
+-};
+-
+-#endif /* _XT_FLOWOFFLOAD_H */
+diff --git a/ipc/namespace.c b/ipc/namespace.c
+index 304fae1..b54d23f 100644
+--- a/ipc/namespace.c
++++ b/ipc/namespace.c
+@@ -210,23 +210,6 @@ void put_ipc_ns(struct ipc_namespace *ns)
+ 			schedule_work(&free_ipc_work);
+ 	}
+ }
+-EXPORT_SYMBOL(put_ipc_ns);
+-
+-struct ipc_namespace *get_ipc_ns_exported(struct ipc_namespace *ns)
+-{
+-	return get_ipc_ns(ns);
+-}
+-EXPORT_SYMBOL(get_ipc_ns_exported);
+-
+-struct ipc_namespace *show_init_ipc_ns(void)
+-{
+-#if defined(CONFIG_IPC_NS)
+-	return &init_ipc_ns;
+-#else
+-	return NULL;
+-#endif
+-}
+-EXPORT_SYMBOL(show_init_ipc_ns);
+ 
+ static struct ns_common *ipcns_get(struct task_struct *task)
+ {
+diff --git a/kernel/Kconfig.hz b/kernel/Kconfig.hz
+index c90ac1d..ce1435c 100644
+--- a/kernel/Kconfig.hz
++++ b/kernel/Kconfig.hz
+@@ -40,13 +40,6 @@ choice
+ 	 on SMP and NUMA systems and exactly dividing by both PAL and
+ 	 NTSC frame rates for video and multimedia work.
+ 
+-	config HZ_500
+-		bool "500 HZ"
+-	help
+-	 500 Hz is a balanced timer frequency. Provides fast interactivity
+-	 on desktops with great smoothness without increasing CPU power
+-	 consumption and sacrificing the battery life on laptops.
+-
+ 	config HZ_1000
+ 		bool "1000 HZ"
+ 	help
+@@ -60,7 +53,6 @@ config HZ
+ 	default 100 if HZ_100
+ 	default 250 if HZ_250
+ 	default 300 if HZ_300
+-	default 500 if HZ_500
+ 	default 1000 if HZ_1000
+ 
+ config SCHED_HRTICK
+diff --git a/kernel/fork.c b/kernel/fork.c
+index 445189b..b203255 100644
+--- a/kernel/fork.c
++++ b/kernel/fork.c
+@@ -127,12 +127,6 @@
+ 
+ #include <kunit/visibility.h>
+ 
+-#ifdef CONFIG_USER_NS
+-extern int unprivileged_userns_clone;
+-#else
+-#define unprivileged_userns_clone 0
+-#endif
+-
+ /*
+  * Minimum number of threads to boot the kernel
+  */
+@@ -2041,10 +2035,6 @@ __latent_entropy struct task_struct *copy_process(
+ 	if ((clone_flags & (CLONE_NEWUSER|CLONE_FS)) == (CLONE_NEWUSER|CLONE_FS))
+ 		return ERR_PTR(-EINVAL);
+ 
+-	if ((clone_flags & CLONE_NEWUSER) && !unprivileged_userns_clone)
+-		if (!capable(CAP_SYS_ADMIN))
+-			return ERR_PTR(-EPERM);
+-
+ 	/*
+ 	 * Thread groups must share signals as well, and detached threads
+ 	 * can only be started up within the thread group.
+@@ -3320,12 +3310,6 @@ int ksys_unshare(unsigned long unshare_flags)
+ 	VFS_WARN_ON_ONCE(unshare_flags & (CLONE_NEWNS | CLONE_FS) &&
+ 			 current->fs != current->real_fs);
+ 
+-	if ((unshare_flags & CLONE_NEWUSER) && !unprivileged_userns_clone) {
+-		err = -EPERM;
+-		if (!capable(CAP_SYS_ADMIN))
+-			goto bad_unshare_out;
+-	}
+-
+ 	err = check_unshare_flags(unshare_flags);
+ 	if (err)
+ 		goto bad_unshare_out;
+diff --git a/kernel/sched/syscalls.c b/kernel/sched/syscalls.c
+index 01b1378..51c35a9 100644
+--- a/kernel/sched/syscalls.c
++++ b/kernel/sched/syscalls.c
+@@ -119,7 +119,6 @@ int can_nice(const struct task_struct *p, const int nice)
+ {
+ 	return is_nice_reduction(p, nice) || capable(CAP_SYS_NICE);
+ }
+-EXPORT_SYMBOL(can_nice);
+ 
+ #ifdef __ARCH_WANT_SYS_NICE
+ 
+diff --git a/kernel/sched/wait.c b/kernel/sched/wait.c
+index 952e72d..059088b 100644
+--- a/kernel/sched/wait.c
++++ b/kernel/sched/wait.c
+@@ -243,7 +243,6 @@ void __wake_up_pollfree(struct wait_queue_head *wq_head)
+ 	/* POLLFREE must have cleared the queue. */
+ 	WARN_ON_ONCE(waitqueue_active(wq_head));
+ }
+-EXPORT_SYMBOL_GPL(__wake_up_pollfree);
+ 
+ /*
+  * Note: we use "set_current_state()" _after_ the wait-queue add,
+diff --git a/kernel/sysctl.c b/kernel/sysctl.c
+index 17635f9..38597f2 100644
+--- a/kernel/sysctl.c
++++ b/kernel/sysctl.c
+@@ -31,10 +31,6 @@ EXPORT_SYMBOL_GPL(sysctl_long_vals);
+ 
+ #if defined(CONFIG_SYSCTL)
+ 
+-#ifdef CONFIG_USER_NS
+-extern int unprivileged_userns_clone;
+-#endif
+-
+ /* Constants used for minimum and maximum */
+ static const int ngroups_max = NGROUPS_MAX;
+ static const int cap_last_cap = CAP_LAST_CAP;
+@@ -1402,15 +1398,6 @@ int proc_do_static_key(const struct ctl_table *table, int dir,
+ }
+ 
+ static const struct ctl_table sysctl_subsys_table[] = {
+-#ifdef CONFIG_USER_NS
+-	{
+-		.procname	= "unprivileged_userns_clone",
+-		.data		= &unprivileged_userns_clone,
+-		.maxlen		= sizeof(int),
+-		.mode		= 0644,
+-		.proc_handler	= proc_dointvec,
+-	},
+-#endif
+ #ifdef CONFIG_SYSCTL
+ 	{
+ 		.procname	= "sysctl_writes_strict",
+diff --git a/kernel/task_work.c b/kernel/task_work.c
+index 08eb29a..0f7519f 100644
+--- a/kernel/task_work.c
++++ b/kernel/task_work.c
+@@ -102,7 +102,6 @@ int task_work_add(struct task_struct *task, struct callback_head *work,
+ 
+ 	return 0;
+ }
+-EXPORT_SYMBOL(task_work_add);
+ 
+ /**
+  * task_work_cancel_match - cancel a pending work added by task_work_add()
+diff --git a/kernel/user_namespace.c b/kernel/user_namespace.c
+index be20b3f..ba7da18 100644
+--- a/kernel/user_namespace.c
++++ b/kernel/user_namespace.c
+@@ -23,9 +23,6 @@
+ #include <linux/sort.h>
+ #include <linux/nstree.h>
+ 
+-/* sysctl */
+-int unprivileged_userns_clone = 1;
+-
+ static struct kmem_cache *user_ns_cachep __ro_after_init;
+ static DEFINE_MUTEX(userns_state_mutex);
+ 
+diff --git a/mm/list_lru.c b/mm/list_lru.c
+index 902ce45..6eeacd7 100644
+--- a/mm/list_lru.c
++++ b/mm/list_lru.c
+@@ -273,7 +273,6 @@ bool list_lru_del(struct list_lru *lru, struct list_head *item, int nid,
+ 	list_lru_unlock(l);
+ 	return ret;
+ }
+-EXPORT_SYMBOL_GPL(list_lru_del);
+ 
+ bool list_lru_del_obj(struct list_lru *lru, struct list_head *item)
+ {
+diff --git a/mm/memory.c b/mm/memory.c
+index 71f7068..082cbf8 100644
+--- a/mm/memory.c
++++ b/mm/memory.c
+@@ -2398,7 +2398,6 @@ void zap_vma_range(struct vm_area_struct *vma, unsigned long address,
+ 	zap_vma_range_batched(&tlb, vma, address, size, NULL);
+ 	tlb_finish_mmu(&tlb);
+ }
+-EXPORT_SYMBOL(zap_vma_range);
+ 
+ /**
+  * zap_special_vma_range - zap all page table entries in a special vma range
+diff --git a/mm/mmap_lock.c b/mm/mmap_lock.c
+index 08eb226..3b15897 100644
+--- a/mm/mmap_lock.c
++++ b/mm/mmap_lock.c
+@@ -369,7 +369,6 @@ struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm,
+ 	count_vm_vma_lock_event(VMA_LOCK_ABORT);
+ 	return NULL;
+ }
+-EXPORT_SYMBOL_GPL(lock_vma_under_rcu);
+ 
+ static struct vm_area_struct *lock_next_vma_under_mmap_lock(struct mm_struct *mm,
+ 							    struct vma_iterator *vmi,
+diff --git a/mm/vmalloc.c b/mm/vmalloc.c
+index a6652dc..aa79958 100644
+--- a/mm/vmalloc.c
++++ b/mm/vmalloc.c
+@@ -3292,7 +3292,6 @@ struct vm_struct *get_vm_area(unsigned long size, unsigned long flags)
+ 				  NUMA_NO_NODE, GFP_KERNEL,
+ 				  __builtin_return_address(0));
+ }
+-EXPORT_SYMBOL(get_vm_area);
+ 
+ struct vm_struct *get_vm_area_caller(unsigned long size, unsigned long flags,
+ 				const void *caller)
+diff --git a/net/netfilter/Kconfig b/net/netfilter/Kconfig
+index 31a155d..09874c2 100644
+--- a/net/netfilter/Kconfig
++++ b/net/netfilter/Kconfig
+@@ -556,21 +556,6 @@ config NFT_NAT
+ 	  This option adds the "nat" expression that you can use to perform
+ 	  typical Network Address Translation (NAT) packet transformations.
+ 
+-config NFT_FULLCONE
+-	depends on NF_CONNTRACK
+-	depends on NF_NAT
+-	tristate "Netfilter nf_tables fullcone support"
+-	help
+-	  This options adds the "fullcone" expression that you can use
+-	  to perform NAT in the RFC3489-compatible full cone SNAT flavour.
+-	  Currently only UDP traffic is supported for full-cone NAT.
+-	  For other protos FULLCONENAT is equivalent to MASQUERADE.
+-
+-	  To compile this code as a module, choose M here: the module will be
+-	  called nft_fullcone.
+-
+-	  If unsure, say N.
+-
+ config NFT_TUNNEL
+ 	tristate "Netfilter nf_tables tunnel module"
+ 	help
+@@ -1033,15 +1018,6 @@ config NETFILTER_XT_TARGET_NOTRACK
+ 	depends on NETFILTER_ADVANCED
+ 	select NETFILTER_XT_TARGET_CT
+ 
+-config NETFILTER_XT_TARGET_FLOWOFFLOAD
+-	tristate '"FLOWOFFLOAD" target support'
+-	depends on NF_FLOW_TABLE
+-	depends on NETFILTER_INGRESS
+-	help
+-	  This option adds a `FLOWOFFLOAD' target, which uses the nf_flow_offload
+-	  module to speed up processing of packets by bypassing the usual
+-	  netfilter chains
+-
+ config NETFILTER_XT_TARGET_RATEEST
+ 	tristate '"RATEEST" target support'
+ 	depends on NETFILTER_ADVANCED
+diff --git a/net/netfilter/Makefile b/net/netfilter/Makefile
+index 79c5c69..6bf74d4 100644
+--- a/net/netfilter/Makefile
++++ b/net/netfilter/Makefile
+@@ -168,7 +168,6 @@ obj-$(CONFIG_NETFILTER_XT_TARGET_CLASSIFY) += xt_CLASSIFY.o
+ obj-$(CONFIG_NETFILTER_XT_TARGET_CONNSECMARK) += xt_CONNSECMARK.o
+ obj-$(CONFIG_NETFILTER_XT_TARGET_CT) += xt_CT.o
+ obj-$(CONFIG_NETFILTER_XT_TARGET_DSCP) += xt_DSCP.o
+-obj-$(CONFIG_NETFILTER_XT_TARGET_FLOWOFFLOAD) += xt_FLOWOFFLOAD.o
+ obj-$(CONFIG_NETFILTER_XT_TARGET_HL) += xt_HL.o
+ obj-$(CONFIG_NETFILTER_XT_TARGET_HMARK) += xt_HMARK.o
+ obj-$(CONFIG_NETFILTER_XT_TARGET_LED) += xt_LED.o
+@@ -242,11 +241,6 @@ obj-$(CONFIG_IP_VS) += ipvs/
+ # lwtunnel
+ obj-$(CONFIG_LWTUNNEL) += nf_hooks_lwtunnel.o
+ 
+-# Nftables/netfilter fullcone expression support
+-obj-$(CONFIG_NFT_FULLCONE) += \
+-	nf_nat_fullcone.o \
+-	nft_ext_fullcone.o
+-
+ ifdef CONFIG_GCOV_PROFILE_NETFILTER
+ GCOV_PROFILE := y
+ endif
+diff --git a/net/netfilter/nf_flow_table_core.c b/net/netfilter/nf_flow_table_core.c
+index 4540900..94502c9 100644
+--- a/net/netfilter/nf_flow_table_core.c
++++ b/net/netfilter/nf_flow_table_core.c
+@@ -7,6 +7,7 @@
+ #include <linux/netdevice.h>
+ #include <net/ip.h>
+ #include <net/ip6_route.h>
++#include <net/netfilter/nf_tables.h>
+ #include <net/netfilter/nf_flow_table.h>
+ #include <net/netfilter/nf_conntrack.h>
+ #include <net/netfilter/nf_conntrack_core.h>
+@@ -428,7 +429,8 @@ flow_offload_lookup(struct nf_flowtable *flow_table,
+ }
+ EXPORT_SYMBOL_GPL(flow_offload_lookup);
+ 
+-int nf_flow_table_iterate(struct nf_flowtable *flow_table,
++static int
++nf_flow_table_iterate(struct nf_flowtable *flow_table,
+ 		      void (*iter)(struct nf_flowtable *flowtable,
+ 				   struct flow_offload *flow, void *data),
+ 		      void *data)
+@@ -609,7 +611,6 @@ static void nf_flow_offload_gc_step(struct nf_flowtable *flow_table,
+ 		nf_flow_offload_stats(flow_table, flow);
+ 	}
+ }
+-EXPORT_SYMBOL_GPL(nf_flow_table_iterate);
+ 
+ void nf_flow_table_gc_run(struct nf_flowtable *flow_table)
+ {
+diff --git a/net/netfilter/nf_nat_fullcone.c b/net/netfilter/nf_nat_fullcone.c
+deleted file mode 100644
+index 57e4c20..0000000
+--- a/net/netfilter/nf_nat_fullcone.c
++++ /dev/null
+@@ -1,1604 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-
+-/*
+- * Nftables NAT extension: fullcone expression support library
+- *
+- * Copyright (c) 2018 Chion Tang <tech@chionlab.moe>
+- *   Original xt_FULLCONENAT and related iptables extension author
+- * Copyright (c) 2019-2022 GitHub/llccd Twitter/@gNodeB
+- *   Added IPv6 support for xt_FULLCONENAT and ip6tables extension
+- *   Ported to recent kernel versions
+- * Copyright (c) 2022 Syrone Wong <wong.syrone@gmail.com>
+- *   Massively rewrite the whole module, split the original code into library and nftables 'fullcone' expression module
+- * Copyright (c) 2022 Alexandre Frade <kernel@xanmod.org>
+- *   Ported to latest kernel source tree
+- */
+-
+-#define pr_fmt(fmt) "fullcone " KBUILD_MODNAME ": " fmt
+-
+-#include <linux/version.h>
+-#include <linux/types.h>
+-#include <linux/list.h>
+-#include <linux/hashtable.h>
+-#include <linux/atomic.h>
+-#include <linux/kernel.h>
+-#include <linux/jhash.h>
+-
+-#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
+-#include <linux/notifier.h>
+-#endif
+-
+-#include <linux/netfilter.h>
+-#include <linux/netfilter_ipv4.h>
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-#include <linux/netfilter_ipv6.h>
+-#include <linux/ipv6.h>
+-#include <net/addrconf.h>
+-#endif
+-
+-#include <net/netfilter/nf_nat_fullcone.h>
+-
+-/*
+- * FULLCONE_HKEY generates u32 hash value
+- * Modified from net/netfilter/ipset/ip_set_hash_gen.h
+- * dataptr: a pointer
+- * datatypelen: sizeof(struct blah) or sizeof(u32)
+- * initval: initial value
+- * htable_bits: hashtable bits
+- */
+-#define FULLCONE_HKEY(dataptr, datatypelen, initval, htable_bits)			\
+-({								\
+-	const u32 *__k = (const u32 *)(dataptr);			\
+-	u32 __l = (datatypelen) / sizeof(u32);			\
+-								\
+-	BUILD_BUG_ON((datatypelen) % sizeof(u32) != 0);		\
+-								\
+-	jhash2(__k, __l, (initval)) & jhash_mask((htable_bits));	\
+-})
+-
+-#define HASHTABLE_BUCKET_BITS 10
+-
+-/* static variables */
+-
+-static DEFINE_HASHTABLE(mapping_table_by_ext_port, HASHTABLE_BUCKET_BITS);
+-static DEFINE_HASHTABLE(mapping_table_by_int_src, HASHTABLE_BUCKET_BITS);
+-
+-static DEFINE_SPINLOCK(fullconenat_lock);
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static DEFINE_HASHTABLE(mapping6_table_by_ext_port, HASHTABLE_BUCKET_BITS);
+-static DEFINE_HASHTABLE(mapping6_table_by_int_src, HASHTABLE_BUCKET_BITS);
+-
+-static DEFINE_SPINLOCK(fullconenat6_lock);
+-#endif
+-
+-static LIST_HEAD(dying_tuple_list);
+-static DEFINE_SPINLOCK(dying_tuple_list_lock);
+-
+-/* static variables end */
+-
+-/* forward declaration */
+-
+-#if IS_ENABLED(CONFIG_IPV6)
+-static int nat_ipv6_dev_get_saddr(struct net *net, const struct net_device *dev,
+-				  const struct in6_addr *daddr, unsigned int srcprefs, struct in6_addr *saddr);
+-#endif
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-/* non-atomic: can only be called serially within lock zones. */
+-static char *fullcone_nf_ct_stringify_tuple6(const struct nf_conntrack_tuple
+-					     *t);
+-#endif
+-/* non-atomic: can only be called serially within lock zones. */
+-static char *nf_ct_stringify_tuple(const struct nf_conntrack_tuple *t);
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static struct nat_mapping6 *allocate_mapping6(const union nf_inet_addr
+-					      *int_addr,
+-					      const uint16_t int_port,
+-					      const uint16_t port, const union nf_inet_addr *addr);
+-#endif
+-static struct nat_mapping *allocate_mapping(const __be32 int_addr,
+-					    const uint16_t int_port, const uint16_t port, const __be32 addr);
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static void add_original_tuple_to_mapping6(struct nat_mapping6 *mapping, const struct nf_conntrack_tuple
+-					   *original_tuple);
+-#endif
+-static void add_original_tuple_to_mapping(struct nat_mapping *mapping, const struct nf_conntrack_tuple
+-					  *original_tuple);
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static struct nat_mapping6 *get_mapping6_by_int_src(const union nf_inet_addr
+-						    *src_ip, const uint16_t src_port, const union nf_inet_addr
+-						    *ext_ip);
+-#endif
+-
+-static struct nat_mapping *get_mapping_by_int_src(const __be32 src_ip, const uint16_t src_port, const __be32 ext_ip);
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static struct nat_mapping6 *get_mapping6_by_int_src_inrange(const union
+-							    nf_inet_addr
+-							    *src_ip, const uint16_t src_port, const union
+-							    nf_inet_addr
+-							    *min_ip, const union
+-							    nf_inet_addr
+-							    *max_ip);
+-#endif
+-static struct nat_mapping *get_mapping_by_int_src_inrange(const __be32 src_ip,
+-							  const uint16_t
+-							  src_port, const __be32 min_ip, const __be32 max_ip);
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static void kill_mapping6(struct nat_mapping6 *mapping);
+-#endif
+-static void kill_mapping(struct nat_mapping *mapping);
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-
+-/* check if a mapping is valid.
+- * possibly delete and free an invalid mapping.
+- * the mapping should not be used anymore after check_mapping6() returns 0. */
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static int check_mapping6(struct nat_mapping6 *mapping, struct net *net, const struct nf_conntrack_zone *zone);
+-#else
+-static int check_mapping6(struct nat_mapping6 *mapping, struct net *net, const u16 zone);
+-#endif
+-
+-#endif
+-
+-/* check if a mapping is valid.
+- * possibly delete and free an invalid mapping.
+- * the mapping should not be used anymore after check_mapping() returns 0. */
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static int check_mapping(struct nat_mapping *mapping, struct net *net, const struct nf_conntrack_zone *zone);
+-#else
+-static int check_mapping(struct nat_mapping *mapping, struct net *net, const u16 zone);
+-#endif
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static struct nat_mapping6 *get_mapping6_by_ext_port(const uint16_t port, const union nf_inet_addr
+-						     *ext_ip, struct net *net, const struct
+-						     nf_conntrack_zone *zone);
+-#else
+-static struct nat_mapping6 *get_mapping6_by_ext_port(const uint16_t port, const union nf_inet_addr
+-						     *ext_ip, struct net *net, const u16 zone);
+-#endif
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static struct nat_mapping *get_mapping_by_ext_port(const uint16_t port, const __be32 ext_ip, struct net *net, const struct
+-						   nf_conntrack_zone *zone);
+-#else
+-static struct nat_mapping *get_mapping_by_ext_port(const uint16_t port,
+-						   const __be32 ext_ip, struct net *net, const u16 zone);
+-#endif
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static uint16_t find_appropriate_port6(struct net *net,
+-				       const struct nf_conntrack_zone *zone,
+-				       const uint16_t original_port, const union nf_inet_addr *ext_ip,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				       struct nf_nat_range2 *range);
+-
+-#else
+-				       struct nf_nat_range *range);
+-
+-#endif
+-
+-#else
+-static uint16_t find_appropriate_port6(struct net *net, const u16 zone,
+-				       const uint16_t original_port, const union nf_inet_addr *ext_ip,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				       struct nf_nat_range2 *range);
+-
+-#else
+-				       struct nf_nat_range *range);
+-
+-#endif
+-#endif
+-
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static uint16_t find_appropriate_port(struct net *net,
+-				      const struct nf_conntrack_zone *zone,
+-				      const uint16_t original_port, const __be32 ext_ip,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				      struct nf_nat_range2 *range);
+-#else
+-				      struct nf_nat_range *range);
+-#endif
+-
+-#else
+-static uint16_t find_appropriate_port(struct net *net, const u16 zone,
+-				      const uint16_t original_port, const __be32 ext_ip,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				      struct nf_nat_range2 *range);
+-#else
+-				      struct nf_nat_range *range);
+-#endif
+-#endif
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static void find_leastused_ip6(const struct nf_conntrack_zone *zone,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-			       struct nf_nat_range2 *range,
+-#else
+-			       struct nf_nat_range *range,
+-#endif
+-			       const union nf_inet_addr *src,
+-			       const union nf_inet_addr *dst, union nf_inet_addr *var_ipp);
+-#else
+-static void find_leastused_ip6(const u16 zone,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-			       struct nf_nat_range2 *range,
+-#else
+-			       struct nf_nat_range *range,
+-#endif
+-			       const union nf_inet_addr *src,
+-			       const union nf_inet_addr *dst, union nf_inet_addr *var_ipp);
+-#endif
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static __be32 find_leastused_ip(const struct nf_conntrack_zone *zone,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				struct nf_nat_range2 *range,
+-#else
+-				struct nf_nat_range *range,
+-#endif
+-				const __be32 src, const __be32 dst);
+-#else
+-static __be32 find_leastused_ip(const u16 zone,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				struct nf_nat_range2 *range,
+-#else
+-				struct nf_nat_range *range,
+-#endif
+-				const __be32 src, const __be32 dst);
+-#endif
+-
+-/* forward declaration end */
+-
+-/* non-atomic part */
+-
+-static char tuple_tmp_string[512];
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-/* non-atomic: can only be called serially within lock zones. */
+-static char *fullcone_nf_ct_stringify_tuple6(const struct nf_conntrack_tuple *t)
+-{
+-	snprintf(tuple_tmp_string, sizeof(tuple_tmp_string),
+-		 "[%pI6c]:%hu -> [%pI6c]:%hu", &t->src.u3.ip6,
+-		 be16_to_cpu(t->src.u.all), &t->dst.u3.ip6, be16_to_cpu(t->dst.u.all));
+-	return tuple_tmp_string;
+-}
+-#endif
+-/* non-atomic: can only be called serially within lock zones. */
+-static char *nf_ct_stringify_tuple(const struct nf_conntrack_tuple *t)
+-{
+-	snprintf(tuple_tmp_string, sizeof(tuple_tmp_string),
+-		 "%pI4:%hu -> %pI4:%hu", &t->src.u3.ip,
+-		 be16_to_cpu(t->src.u.all), &t->dst.u3.ip, be16_to_cpu(t->dst.u.all));
+-	return tuple_tmp_string;
+-}
+-
+-/* non-atomic part end */
+-
+-void nf_nat_fullcone_dying_tuple_list_add(struct list_head *new_dying)
+-{
+-	spin_lock_bh(&dying_tuple_list_lock);
+-	list_add(new_dying, &dying_tuple_list);
+-	spin_unlock_bh(&dying_tuple_list_lock);
+-}
+-
+-EXPORT_SYMBOL_GPL(nf_nat_fullcone_dying_tuple_list_add);
+-
+-void nf_nat_fullcone_handle_dying_tuples(void)
+-{
+-	struct list_head *iter, *tmp, *iter_2, *tmp_2;
+-	struct tuple_list *item;
+-	struct nf_conntrack_tuple *ct_tuple;
+-	struct nat_mapping *mapping;
+-	__be32 ip, ext_ip;
+-	uint16_t port;
+-	struct nat_mapping_original_tuple *original_tuple_item;
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-	struct nat_mapping6 *mapping6;
+-	union nf_inet_addr *ip6, *ext_ip6;
+-	spin_lock_bh(&fullconenat6_lock);
+-#endif
+-
+-	spin_lock_bh(&fullconenat_lock);
+-	spin_lock_bh(&dying_tuple_list_lock);
+-
+-	list_for_each_safe(iter, tmp, &dying_tuple_list) {
+-		item = list_entry(iter, struct tuple_list, list);
+-
+-		/* we dont know the conntrack direction for now so we try in both ways. */
+-		ct_tuple = &(item->tuple_original);
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-		if (ct_tuple->src.l3num == PF_INET6) {
+-			ip6 = &(ct_tuple->src).u3;
+-			port = be16_to_cpu((ct_tuple->src).u.udp.port);
+-			ext_ip6 = &item->tuple_reply.dst.u3;
+-			mapping6 = get_mapping6_by_int_src(ip6, port, ext_ip6);
+-			if (mapping6 == NULL) {
+-				ext_ip6 = &(ct_tuple->dst).u3;
+-				ct_tuple = &(item->tuple_reply);
+-				ip6 = &(ct_tuple->src).u3;
+-				port = be16_to_cpu((ct_tuple->src).u.udp.port);
+-				mapping6 = get_mapping6_by_int_src(ip6, port, ext_ip6);
+-				if (mapping6 != NULL) {
+-					pr_debug
+-					    ("nf_nat_fullcone_handle_dying_tuples(): INBOUND dying conntrack at ext port %d\n",
+-					     mapping6->port);
+-				}
+-			} else {
+-				pr_debug
+-				    ("nf_nat_fullcone_handle_dying_tuples(): OUTBOUND dying conntrack at ext port %d\n",
+-				     mapping6->port);
+-			}
+-
+-			if (mapping6 == NULL) {
+-				goto next;
+-			}
+-
+-			/* look for the corresponding out-dated tuple and free it */
+-			list_for_each_safe(iter_2, tmp_2, &mapping6->original_tuple_list) {
+-				original_tuple_item = list_entry(iter_2, struct
+-								 nat_mapping_original_tuple, node);
+-
+-				if (nf_ct_tuple_equal(&original_tuple_item->tuple, &(item->tuple_original))) {
+-					pr_debug
+-					    ("nf_nat_fullcone_handle_dying_tuples(): tuple %s expired. free this tuple.\n",
+-					     fullcone_nf_ct_stringify_tuple6(&original_tuple_item->tuple));
+-					list_del(&original_tuple_item->node);
+-					kfree(original_tuple_item);
+-					(mapping6->refer_count)--;
+-				}
+-			}
+-
+-			/* then kill the mapping if needed */
+-			pr_debug
+-			    ("nf_nat_fullcone_handle_dying_tuples(): refer_count for mapping at ext_port %d is now %d\n",
+-			     mapping6->port, mapping6->refer_count);
+-			if (mapping6->refer_count <= 0) {
+-				pr_debug
+-				    ("nf_nat_fullcone_handle_dying_tuples(): kill expired mapping at ext port %d\n",
+-				     mapping6->port);
+-				kill_mapping6(mapping6);
+-			}
+-			goto next;
+-		}
+-		if (unlikely(ct_tuple->src.l3num != PF_INET))
+-#else
+-		if (ct_tuple->src.l3num != PF_INET)
+-#endif
+-			goto next;
+-
+-		ip = (ct_tuple->src).u3.ip;
+-		port = be16_to_cpu((ct_tuple->src).u.udp.port);
+-		ext_ip = item->tuple_reply.dst.u3.ip;
+-		mapping = get_mapping_by_int_src(ip, port, ext_ip);
+-		if (mapping == NULL) {
+-			ext_ip = (ct_tuple->dst).u3.ip;
+-			ct_tuple = &(item->tuple_reply);
+-			ip = (ct_tuple->src).u3.ip;
+-			port = be16_to_cpu((ct_tuple->src).u.udp.port);
+-			mapping = get_mapping_by_int_src(ip, port, ext_ip);
+-			if (mapping != NULL) {
+-				pr_debug
+-				    ("nf_nat_fullcone_handle_dying_tuples(): INBOUND dying conntrack at ext port %d\n",
+-				     mapping->port);
+-			}
+-		} else {
+-			pr_debug
+-			    ("nf_nat_fullcone_handle_dying_tuples(): OUTBOUND dying conntrack at ext port %d\n",
+-			     mapping->port);
+-		}
+-
+-		if (mapping == NULL) {
+-			goto next;
+-		}
+-
+-		/* look for the corresponding out-dated tuple and free it */
+-		list_for_each_safe(iter_2, tmp_2, &mapping->original_tuple_list) {
+-			original_tuple_item = list_entry(iter_2, struct nat_mapping_original_tuple, node);
+-
+-			if (nf_ct_tuple_equal(&original_tuple_item->tuple, &(item->tuple_original))) {
+-				pr_debug
+-				    ("nf_nat_fullcone_handle_dying_tuples(): tuple %s expired. free this tuple.\n",
+-				     nf_ct_stringify_tuple(&original_tuple_item->tuple));
+-				list_del(&original_tuple_item->node);
+-				kfree(original_tuple_item);
+-				(mapping->refer_count)--;
+-			}
+-		}
+-
+-		/* then kill the mapping if needed */
+-		pr_debug
+-		    ("nf_nat_fullcone_handle_dying_tuples(): refer_count for mapping at ext_port %d is now %d\n",
+-		     mapping->port, mapping->refer_count);
+-		if (mapping->refer_count <= 0) {
+-			pr_debug
+-			    ("nf_nat_fullcone_handle_dying_tuples(): kill expired mapping at ext port %d\n",
+-			     mapping->port);
+-			kill_mapping(mapping);
+-		}
+-
+-next:
+-		list_del(&item->list);
+-		kfree(item);
+-	}
+-
+-	spin_unlock_bh(&dying_tuple_list_lock);
+-	spin_unlock_bh(&fullconenat_lock);
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-	spin_unlock_bh(&fullconenat6_lock);
+-#endif
+-}
+-
+-EXPORT_SYMBOL_GPL(nf_nat_fullcone_handle_dying_tuples);
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static struct nat_mapping6 *allocate_mapping6(const union nf_inet_addr
+-					      *int_addr,
+-					      const uint16_t int_port,
+-					      const uint16_t port, const union nf_inet_addr *addr)
+-{
+-	struct nat_mapping6 *p_new;
+-	u32 hash_src;
+-
+-	p_new = kmalloc(sizeof(struct nat_mapping6), GFP_ATOMIC);
+-	if (p_new == NULL) {
+-		pr_err("kmalloc() for allocate_mapping6 failed.\n");
+-		return NULL;
+-	}
+-	p_new->addr = *addr;
+-	p_new->port = port;
+-	p_new->int_addr = *int_addr;
+-	p_new->int_port = int_port;
+-	p_new->refer_count = 0;
+-	(p_new->original_tuple_list).next = &(p_new->original_tuple_list);
+-	(p_new->original_tuple_list).prev = &(p_new->original_tuple_list);
+-
+-	hash_src = FULLCONE_HKEY(int_addr, sizeof(union nf_inet_addr), (u32) int_port, HASHTABLE_BUCKET_BITS);
+-	//hash_src = jhash2((u32 *) int_addr->all, 4, (u32) int_port);
+-
+-	hash_add(mapping6_table_by_ext_port, &p_new->node_by_ext_port, port);
+-	hash_add(mapping6_table_by_int_src, &p_new->node_by_int_src, hash_src);
+-
+-	pr_debug("new mapping allocated for [%pI6c]:%d ==> [%pI6c]:%d\n",
+-		 &p_new->int_addr, p_new->int_port, &p_new->addr, p_new->port);
+-
+-	return p_new;
+-}
+-#endif
+-static struct nat_mapping *allocate_mapping(const __be32 int_addr,
+-					    const uint16_t int_port, const uint16_t port, const __be32 addr)
+-{
+-	struct nat_mapping *p_new;
+-	u32 hash_src;
+-
+-	p_new = kmalloc(sizeof(struct nat_mapping), GFP_ATOMIC);
+-	if (p_new == NULL) {
+-		pr_err("kmalloc() for allocate_mapping failed.\n");
+-		return NULL;
+-	}
+-	p_new->addr = addr;
+-	p_new->port = port;
+-	p_new->int_addr = int_addr;
+-	p_new->int_port = int_port;
+-	p_new->refer_count = 0;
+-	(p_new->original_tuple_list).next = &(p_new->original_tuple_list);
+-	(p_new->original_tuple_list).prev = &(p_new->original_tuple_list);
+-
+-	hash_src = FULLCONE_HKEY(&int_addr, sizeof(__be32), (u32) int_port, HASHTABLE_BUCKET_BITS);
+-	//hash_src = HASH_2(int_addr, (u32) int_port);
+-
+-	hash_add(mapping_table_by_ext_port, &p_new->node_by_ext_port, port);
+-	hash_add(mapping_table_by_int_src, &p_new->node_by_int_src, hash_src);
+-
+-	pr_debug("new mapping allocated for %pI4:%d ==> %pI4:%d\n",
+-		 &p_new->int_addr, p_new->int_port, &p_new->addr, p_new->port);
+-
+-	return p_new;
+-}
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static void add_original_tuple_to_mapping6(struct nat_mapping6 *mapping, const struct nf_conntrack_tuple
+-					   *original_tuple)
+-{
+-	struct nat_mapping_original_tuple *item = kmalloc(sizeof(struct nat_mapping_original_tuple), GFP_ATOMIC);
+-	if (item == NULL) {
+-		pr_err("kmalloc() for add_original_tuple_to_mapping6 failed.\n");
+-		return;
+-	}
+-	memcpy(&item->tuple, original_tuple, sizeof(struct nf_conntrack_tuple));
+-	list_add(&item->node, &mapping->original_tuple_list);
+-	(mapping->refer_count)++;
+-}
+-#endif
+-static void add_original_tuple_to_mapping(struct nat_mapping *mapping, const struct nf_conntrack_tuple
+-					  *original_tuple)
+-{
+-	struct nat_mapping_original_tuple *item = kmalloc(sizeof(struct nat_mapping_original_tuple), GFP_ATOMIC);
+-	if (item == NULL) {
+-		pr_err("kmalloc() for add_original_tuple_to_mapping failed.\n");
+-		return;
+-	}
+-	memcpy(&item->tuple, original_tuple, sizeof(struct nf_conntrack_tuple));
+-	list_add(&item->node, &mapping->original_tuple_list);
+-	(mapping->refer_count)++;
+-}
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static struct nat_mapping6 *get_mapping6_by_int_src(const union nf_inet_addr
+-						    *src_ip, const uint16_t src_port, const union nf_inet_addr
+-						    *ext_ip)
+-{
+-	struct nat_mapping6 *p_current;
+-	u32 hash_src = FULLCONE_HKEY(src_ip, sizeof(union nf_inet_addr), (u32) src_port, HASHTABLE_BUCKET_BITS);
+-	//u32 hash_src = jhash2((u32 *) src_ip->all, 4, (u32) src_port);
+-
+-	hash_for_each_possible(mapping6_table_by_int_src, p_current, node_by_int_src, hash_src) {
+-		if (nf_inet_addr_cmp(&p_current->int_addr, src_ip)
+-		    && p_current->int_port == src_port && nf_inet_addr_cmp(&p_current->addr, ext_ip)) {
+-			return p_current;
+-		}
+-	}
+-
+-	return NULL;
+-}
+-#endif
+-
+-static struct nat_mapping *get_mapping_by_int_src(const __be32 src_ip, const uint16_t src_port, const __be32 ext_ip)
+-{
+-	struct nat_mapping *p_current;
+-	u32 hash_src = FULLCONE_HKEY(&src_ip, sizeof(__be32), (u32) src_port, HASHTABLE_BUCKET_BITS);
+-	//u32 hash_src = HASH_2(src_ip, (u32) src_port);
+-
+-	hash_for_each_possible(mapping_table_by_int_src, p_current, node_by_int_src, hash_src) {
+-		if (p_current->int_addr == src_ip && p_current->int_port == src_port && p_current->addr == ext_ip) {
+-			return p_current;
+-		}
+-	}
+-
+-	return NULL;
+-}
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static struct nat_mapping6 *get_mapping6_by_int_src_inrange(const union
+-							    nf_inet_addr
+-							    *src_ip, const uint16_t src_port, const union
+-							    nf_inet_addr
+-							    *min_ip, const union
+-							    nf_inet_addr
+-							    *max_ip)
+-{
+-	struct nat_mapping6 *p_current;
+-
+-	u32 hash_src = FULLCONE_HKEY(src_ip, sizeof(union nf_inet_addr), (u32) src_port, HASHTABLE_BUCKET_BITS);
+-	//u32 hash_src = jhash2((u32 *) src_ip->all, 4, (u32) src_port);
+-
+-	hash_for_each_possible(mapping6_table_by_int_src, p_current, node_by_int_src, hash_src) {
+-		if (nf_inet_addr_cmp(&p_current->int_addr, src_ip)
+-		    && p_current->int_port == src_port
+-		    && memcmp(&p_current->addr, min_ip,
+-			      sizeof(union nf_inet_addr)) >= 0
+-		    && memcmp(&p_current->addr, max_ip, sizeof(union nf_inet_addr)) <= 0) {
+-			return p_current;
+-		}
+-	}
+-
+-	return NULL;
+-}
+-#endif
+-static struct nat_mapping *get_mapping_by_int_src_inrange(const __be32 src_ip,
+-							  const uint16_t
+-							  src_port, const __be32 min_ip, const __be32 max_ip)
+-{
+-	struct nat_mapping *p_current;
+-	u32 hash_src = FULLCONE_HKEY(&src_ip, sizeof(__be32), (u32) src_port, HASHTABLE_BUCKET_BITS);
+-	//u32 hash_src = HASH_2(src_ip, (u32) src_port);
+-
+-	hash_for_each_possible(mapping_table_by_int_src, p_current, node_by_int_src, hash_src) {
+-		if (p_current->int_addr == src_ip
+-		    && p_current->int_port == src_port
+-		    && memcmp(&p_current->addr, &min_ip, sizeof(__be32)) >= 0
+-		    && memcmp(&p_current->addr, &max_ip, sizeof(__be32)) <= 0) {
+-			return p_current;
+-		}
+-	}
+-
+-	return NULL;
+-}
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-static void kill_mapping6(struct nat_mapping6 *mapping)
+-{
+-	struct list_head *iter, *tmp;
+-	struct nat_mapping_original_tuple *original_tuple_item;
+-
+-	if (mapping == NULL) {
+-		return;
+-	}
+-
+-	list_for_each_safe(iter, tmp, &mapping->original_tuple_list) {
+-		original_tuple_item = list_entry(iter, struct nat_mapping_original_tuple, node);
+-		list_del(&original_tuple_item->node);
+-		kfree(original_tuple_item);
+-	}
+-
+-	hash_del(&mapping->node_by_ext_port);
+-	hash_del(&mapping->node_by_int_src);
+-	kfree(mapping);
+-}
+-#endif
+-static void kill_mapping(struct nat_mapping *mapping)
+-{
+-	struct list_head *iter, *tmp;
+-	struct nat_mapping_original_tuple *original_tuple_item;
+-
+-	if (mapping == NULL) {
+-		return;
+-	}
+-
+-	list_for_each_safe(iter, tmp, &mapping->original_tuple_list) {
+-		original_tuple_item = list_entry(iter, struct nat_mapping_original_tuple, node);
+-		list_del(&original_tuple_item->node);
+-		kfree(original_tuple_item);
+-	}
+-
+-	hash_del(&mapping->node_by_ext_port);
+-	hash_del(&mapping->node_by_int_src);
+-	kfree(mapping);
+-}
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-
+-/* check if a mapping is valid.
+- * possibly delete and free an invalid mapping.
+- * the mapping should not be used anymore after check_mapping6() returns 0. */
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static int check_mapping6(struct nat_mapping6 *mapping, struct net *net, const struct nf_conntrack_zone *zone)
+-{
+-#else
+-static int check_mapping6(struct nat_mapping6 *mapping, struct net *net, const u16 zone)
+-{
+-#endif
+-	struct list_head *iter, *tmp;
+-	struct nat_mapping_original_tuple *original_tuple_item;
+-	struct nf_conntrack_tuple_hash *tuple_hash;
+-	struct nf_conn *ct;
+-
+-	/* for dying/unconfirmed conntrack tuples, an IPCT_DESTROY event may NOT be fired.
+-	 * so we manually kill one of those tuples once we acquire one. */
+-
+-	list_for_each_safe(iter, tmp, &mapping->original_tuple_list) {
+-		original_tuple_item = list_entry(iter, struct nat_mapping_original_tuple, node);
+-
+-		tuple_hash = nf_conntrack_find_get(net, zone, &original_tuple_item->tuple);
+-
+-		if (tuple_hash == NULL) {
+-			pr_debug
+-			    ("check_mapping6(): tuple %s dying/unconfirmed. free this tuple.\n",
+-			     fullcone_nf_ct_stringify_tuple6(&original_tuple_item->tuple));
+-
+-			list_del(&original_tuple_item->node);
+-			kfree(original_tuple_item);
+-			(mapping->refer_count)--;
+-		} else {
+-			ct = nf_ct_tuplehash_to_ctrack(tuple_hash);
+-			if (likely(ct != NULL))
+-				nf_ct_put(ct);
+-		}
+-
+-	}
+-
+-	/* kill the mapping if need */
+-	pr_debug
+-	    ("check_mapping6() refer_count for mapping at ext_port %d is now %d\n",
+-	     mapping->port, mapping->refer_count);
+-	if (mapping->refer_count <= 0) {
+-		pr_debug("check_mapping6(): kill dying/unconfirmed mapping at ext port %d\n", mapping->port);
+-		kill_mapping6(mapping);
+-		return 0;
+-	} else {
+-		return 1;
+-	}
+-}
+-
+-#endif
+-
+-/* check if a mapping is valid.
+- * possibly delete and free an invalid mapping.
+- * the mapping should not be used anymore after check_mapping() returns 0. */
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static int check_mapping(struct nat_mapping *mapping, struct net *net, const struct nf_conntrack_zone *zone)
+-{
+-#else
+-static int check_mapping(struct nat_mapping *mapping, struct net *net, const u16 zone)
+-{
+-#endif
+-	struct list_head *iter, *tmp;
+-	struct nat_mapping_original_tuple *original_tuple_item;
+-	struct nf_conntrack_tuple_hash *tuple_hash;
+-	struct nf_conn *ct;
+-
+-	/* for dying/unconfirmed conntrack tuples, an IPCT_DESTROY event may NOT be fired.
+-	 * so we manually kill one of those tuples once we acquire one. */
+-
+-	list_for_each_safe(iter, tmp, &mapping->original_tuple_list) {
+-		original_tuple_item = list_entry(iter, struct nat_mapping_original_tuple, node);
+-
+-		tuple_hash = nf_conntrack_find_get(net, zone, &original_tuple_item->tuple);
+-
+-		if (tuple_hash == NULL) {
+-			pr_debug
+-			    ("check_mapping(): tuple %s dying/unconfirmed. free this tuple.\n",
+-			     nf_ct_stringify_tuple(&original_tuple_item->tuple));
+-
+-			list_del(&original_tuple_item->node);
+-			kfree(original_tuple_item);
+-			(mapping->refer_count)--;
+-		} else {
+-			ct = nf_ct_tuplehash_to_ctrack(tuple_hash);
+-			if (likely(ct != NULL))
+-				nf_ct_put(ct);
+-		}
+-
+-	}
+-
+-	/* kill the mapping if need */
+-	pr_debug
+-	    ("check_mapping() refer_count for mapping at ext_port %d is now %d\n", mapping->port, mapping->refer_count);
+-	if (mapping->refer_count <= 0) {
+-		pr_debug("check_mapping(): kill dying/unconfirmed mapping at ext port %d\n", mapping->port);
+-		kill_mapping(mapping);
+-		return 0;
+-	} else {
+-		return 1;
+-	}
+-}
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static struct nat_mapping6 *get_mapping6_by_ext_port(const uint16_t port, const union nf_inet_addr
+-						     *ext_ip, struct net *net, const struct
+-						     nf_conntrack_zone *zone)
+-{
+-#else
+-static struct nat_mapping6 *get_mapping6_by_ext_port(const uint16_t port, const union nf_inet_addr
+-						     *ext_ip, struct net *net, const u16 zone)
+-{
+-#endif
+-	struct nat_mapping6 *p_current;
+-	struct hlist_node *tmp;
+-
+-	hash_for_each_possible_safe(mapping6_table_by_ext_port, p_current, tmp, node_by_ext_port, port) {
+-		if (p_current->port == port && check_mapping6(p_current, net, zone)
+-		    && nf_inet_addr_cmp(&p_current->addr, ext_ip)) {
+-			return p_current;
+-		}
+-	}
+-
+-	return NULL;
+-}
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static struct nat_mapping *get_mapping_by_ext_port(const uint16_t port, const __be32 ext_ip, struct net *net, const struct
+-						   nf_conntrack_zone *zone)
+-{
+-#else
+-static struct nat_mapping *get_mapping_by_ext_port(const uint16_t port,
+-						   const __be32 ext_ip, struct net *net, const u16 zone)
+-{
+-#endif
+-	struct nat_mapping *p_current;
+-	struct hlist_node *tmp;
+-
+-	hash_for_each_possible_safe(mapping_table_by_ext_port, p_current, tmp, node_by_ext_port, port) {
+-		if (p_current->port == port && check_mapping(p_current, net, zone)
+-		    && p_current->addr == ext_ip) {
+-			return p_current;
+-		}
+-	}
+-
+-	return NULL;
+-}
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static uint16_t find_appropriate_port6(struct net *net,
+-				       const struct nf_conntrack_zone *zone,
+-				       const uint16_t original_port, const union nf_inet_addr *ext_ip,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				       struct nf_nat_range2 *range)
+-#else
+-				       struct nf_nat_range *range)
+-#endif
+-#else
+-static uint16_t find_appropriate_port6(struct net *net, const u16 zone,
+-				       const uint16_t original_port, const union nf_inet_addr *ext_ip,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				       struct nf_nat_range2 *range)
+-#else
+-				       struct nf_nat_range *range)
+-#endif
+-#endif
+-{
+-	uint16_t min, start, selected, range_size, i;
+-	struct nat_mapping6 *mapping = NULL;
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-	// nf_nat_range2 specific
+-	memset(&range->base_proto, 0, sizeof(range->base_proto));
+-#endif
+-	if (range->flags & NF_NAT_RANGE_PROTO_SPECIFIED) {
+-		min = be16_to_cpu((range->min_proto).udp.port);
+-		range_size = be16_to_cpu((range->max_proto).udp.port) - min + 1;
+-	} else {
+-		/* minimum port is 1024. same behavior as default linux NAT. */
+-		min = 1024;
+-		range_size = 65535 - min + 1;
+-	}
+-
+-	if ((range->flags & NF_NAT_RANGE_PROTO_RANDOM)
+-	    || (range->flags & NF_NAT_RANGE_PROTO_RANDOM_FULLY)) {
+-		/* for now we do the same thing for both --random and --random-fully */
+-
+-		/* select a random starting point */
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+-		start = (uint16_t) (get_random_u32() % (u32) range_size);
+-#else
+-		start = (uint16_t) (prandom_u32() % (u32) range_size);
+-#endif
+-	} else {
+-
+-		if ((original_port >= min && original_port <= min + range_size - 1)
+-		    || !(range->flags & NF_NAT_RANGE_PROTO_SPECIFIED)) {
+-			/* 1. try to preserve the port if it's available */
+-			mapping = get_mapping6_by_ext_port(original_port, ext_ip, net, zone);
+-			if (mapping == NULL) {
+-				return original_port;
+-			}
+-		}
+-
+-		/* otherwise, we start from zero */
+-		start = 0;
+-	}
+-
+-	for (i = 0; i < range_size; i++) {
+-		/* 2. try to find an available port */
+-		selected = min + ((start + i) % range_size);
+-		mapping = get_mapping6_by_ext_port(selected, ext_ip, net, zone);
+-		if (mapping == NULL) {
+-			return selected;
+-		}
+-	}
+-
+-	/* 3. at least we tried. override a previous mapping. */
+-	selected = min + start;
+-	mapping = get_mapping6_by_ext_port(selected, ext_ip, net, zone);
+-	kill_mapping6(mapping);
+-
+-	return selected;
+-}
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static uint16_t find_appropriate_port(struct net *net,
+-				      const struct nf_conntrack_zone *zone,
+-				      const uint16_t original_port, const __be32 ext_ip,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				      struct nf_nat_range2 *range)
+-#else
+-				      struct nf_nat_range *range)
+-#endif
+-#else
+-static uint16_t find_appropriate_port(struct net *net, const u16 zone,
+-				      const uint16_t original_port, const __be32 ext_ip,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				      struct nf_nat_range2 *range)
+-#else
+-				      struct nf_nat_range *range)
+-#endif
+-#endif
+-{
+-	uint16_t min, start, selected, range_size, i;
+-	struct nat_mapping *mapping = NULL;
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-	// nf_nat_range2 specific
+-	memset(&range->base_proto, 0, sizeof(range->base_proto));
+-#endif
+-	if (range->flags & NF_NAT_RANGE_PROTO_SPECIFIED) {
+-		min = be16_to_cpu((range->min_proto).udp.port);
+-		range_size = be16_to_cpu((range->max_proto).udp.port) - min + 1;
+-	} else {
+-		/* minimum port is 1024. same behavior as default linux NAT. */
+-		min = 1024;
+-		range_size = 65535 - min + 1;
+-	}
+-
+-	if ((range->flags & NF_NAT_RANGE_PROTO_RANDOM)
+-	    || (range->flags & NF_NAT_RANGE_PROTO_RANDOM_FULLY)) {
+-		/* for now we do the same thing for both --random and --random-fully */
+-
+-		/* select a random starting point */
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+-		start = (uint16_t) (get_random_u32() % (u32) range_size);
+-#else
+-		start = (uint16_t) (prandom_u32() % (u32) range_size);
+-#endif
+-	} else {
+-
+-		if ((original_port >= min && original_port <= min + range_size - 1)
+-		    || !(range->flags & NF_NAT_RANGE_PROTO_SPECIFIED)) {
+-			/* 1. try to preserve the port if it's available */
+-			mapping = get_mapping_by_ext_port(original_port, ext_ip, net, zone);
+-			if (mapping == NULL) {
+-				return original_port;
+-			}
+-		}
+-
+-		/* otherwise, we start from zero */
+-		start = 0;
+-	}
+-
+-	for (i = 0; i < range_size; i++) {
+-		/* 2. try to find an available port */
+-		selected = min + ((start + i) % range_size);
+-		mapping = get_mapping_by_ext_port(selected, ext_ip, net, zone);
+-		if (mapping == NULL) {
+-			return selected;
+-		}
+-	}
+-
+-	/* 3. at least we tried. override a previous mapping. */
+-	selected = min + start;
+-	mapping = get_mapping_by_ext_port(selected, ext_ip, net, zone);
+-	kill_mapping(mapping);
+-
+-	return selected;
+-}
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static void find_leastused_ip6(const struct nf_conntrack_zone *zone,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-			       struct nf_nat_range2 *range,
+-#else
+-			       struct nf_nat_range *range,
+-#endif
+-			       const union nf_inet_addr *src,
+-			       const union nf_inet_addr *dst, union nf_inet_addr *var_ipp)
+-#else
+-static void find_leastused_ip6(const u16 zone,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-			       struct nf_nat_range2 *range,
+-#else
+-			       struct nf_nat_range *range,
+-#endif
+-			       const union nf_inet_addr *src,
+-			       const union nf_inet_addr *dst, union nf_inet_addr *var_ipp)
+-#endif
+-{
+-	unsigned int i;
+-	/* Host order */
+-	u32 minip, maxip, j, dist;
+-	bool full_range;
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-	// nf_nat_range2 specific
+-	memset(&(range->base_proto), 0, sizeof(range->base_proto));
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-	j = FULLCONE_HKEY(src, sizeof(union nf_inet_addr),
+-			  range->flags & NF_NAT_RANGE_PERSISTENT ? 0 : dst->all[3] ^ zone->id, HASHTABLE_BUCKET_BITS);
+-	//j = jhash2((u32 *) src, 4, range->flags & NF_NAT_RANGE_PERSISTENT ? 0 : dst->all[3] ^ zone->id);
+-#else
+-	j = FULLCONE_HKEY(src, sizeof(union nf_inet_addr),
+-			  range->flags & NF_NAT_RANGE_PERSISTENT ? 0 : dst->all[3] ^ zone, HASHTABLE_BUCKET_BITS);
+-	//j = jhash2((u32 *) src, 4, range->flags & NF_NAT_RANGE_PERSISTENT ? 0 : dst->all[3] ^ zone);
+-#endif
+-
+-	full_range = false;
+-	for (i = 0; i <= 3; i++) {
+-		/* If first bytes of the address are at the maximum, use the
+-		 * distance. Otherwise use the full range. */
+-		if (!full_range) {
+-			minip = ntohl(range->min_addr.all[i]);
+-			maxip = ntohl(range->max_addr.all[i]);
+-			dist = maxip - minip + 1;
+-		} else {
+-			minip = 0;
+-			dist = ~0;
+-		}
+-
+-		var_ipp->all[i] = (__force __be32) htonl(minip + reciprocal_scale(j, dist));
+-		if (var_ipp->all[i] != range->max_addr.all[i])
+-			full_range = true;
+-
+-		if (!(range->flags & NF_NAT_RANGE_PERSISTENT))
+-			j ^= (__force u32) dst->all[i];
+-	}
+-}
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-static __be32 find_leastused_ip(const struct nf_conntrack_zone *zone,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				struct nf_nat_range2 *range,
+-#else
+-				struct nf_nat_range *range,
+-#endif
+-				const __be32 src, const __be32 dst)
+-#else
+-static __be32 find_leastused_ip(const u16 zone,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				struct nf_nat_range2 *range,
+-#else
+-				struct nf_nat_range *range,
+-#endif
+-				const __be32 src, const __be32 dst)
+-#endif
+-{
+-	/* Host order */
+-	u32 minip, maxip, j, dist;
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-	// nf_nat_range2 specific
+-	memset(&(range->base_proto), 0, sizeof(range->base_proto));
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-	j = FULLCONE_HKEY(&src, sizeof(__be32), range->flags & NF_NAT_RANGE_PERSISTENT ? 0 : dst ^ zone->id,
+-			  HASHTABLE_BUCKET_BITS);
+-	//j = jhash_1word((u32) src, range->flags & NF_NAT_RANGE_PERSISTENT ? 0 : dst ^ zone->id);
+-#else
+-	j = FULLCONE_HKEY(&src, sizeof(__be32), range->flags & NF_NAT_RANGE_PERSISTENT ? 0 : dst ^ zone,
+-			  HASHTABLE_BUCKET_BITS);
+-	//j = jhash_1word((u32) src, range->flags & NF_NAT_RANGE_PERSISTENT ? 0 : dst ^ zone);
+-#endif
+-
+-	minip = ntohl(range->min_addr.ip);
+-	maxip = ntohl(range->max_addr.ip);
+-	dist = maxip - minip + 1;
+-
+-	return (__be32) htonl(minip + reciprocal_scale(j, dist));
+-}
+-
+-void nf_nat_fullcone_destroy_mappings(void)
+-{
+-	struct nat_mapping *p_current;
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-	struct nat_mapping6 *p6_current;
+-#endif
+-	struct hlist_node *tmp;
+-	int i;
+-
+-	spin_lock_bh(&fullconenat_lock);
+-
+-	hash_for_each_safe(mapping_table_by_ext_port, i, tmp, p_current, node_by_ext_port) {
+-		kill_mapping(p_current);
+-	}
+-
+-	spin_unlock_bh(&fullconenat_lock);
+-
+-#if IS_ENABLED(CONFIG_NF_NAT_IPV6) || (IS_ENABLED(CONFIG_IPV6) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+-	spin_lock_bh(&fullconenat6_lock);
+-
+-	hash_for_each_safe(mapping6_table_by_ext_port, i, tmp, p6_current, node_by_ext_port) {
+-		kill_mapping6(p6_current);
+-	}
+-
+-	spin_unlock_bh(&fullconenat6_lock);
+-#endif
+-}
+-
+-EXPORT_SYMBOL_GPL(nf_nat_fullcone_destroy_mappings);
+-
+-/*
+- * nfproto choices
+- * enum {
+-	NFPROTO_INET   =  1,
+-	NFPROTO_IPV4   =  2,
+-	NFPROTO_IPV6   = 10,
+-};
+- */
+-static unsigned int nf_nat_handle_prerouting(u8 nfproto, struct sk_buff *skb, unsigned int hooknum,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-					     struct nf_nat_range2 *newrange)
+-#else
+-					     struct nf_nat_range *newrange)
+-#endif
+-{
+-	unsigned int ret;
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-	const struct nf_conntrack_zone *zone;
+-#else
+-	u16 zone;
+-#endif
+-	struct net *net;
+-	struct nf_conn *ct;
+-	enum ip_conntrack_info ctinfo;
+-	struct nf_conntrack_tuple *ct_tuple_origin;
+-
+-	uint16_t port, original_port;
+-	uint8_t protonum;
+-
+-/* NFPROTO specific def */
+-	struct nat_mapping *mapping;
+-	struct nat_mapping6 *mapping_6;
+-
+-	__be32 ip;
+-	union nf_inet_addr *ip_6;
+-	/* NFPROTO specific def end */
+-
+-	WARN_ON(!(nfproto == NFPROTO_IPV4 || nfproto == NFPROTO_IPV6));
+-
+-	/* NFPROTO specific init */
+-	mapping = NULL;
+-	mapping_6 = NULL;
+-
+-	ip = 0;
+-	ip_6 = NULL;
+-	/* NFPROTO specific init end */
+-
+-	original_port = 0;
+-	ret = NFT_CONTINUE;	// BUG: use XT_CONTINUE for Xtables
+-
+-	ct = nf_ct_get(skb, &ctinfo);
+-	net = nf_ct_net(ct);
+-	zone = nf_ct_zone(ct);
+-
+-	ct_tuple_origin = &(ct->tuplehash[IP_CT_DIR_ORIGINAL].tuple);
+-
+-	protonum = (ct_tuple_origin->dst).protonum;
+-	if (protonum != IPPROTO_UDP) {
+-		// Currently only UDP traffic is supported for full-cone NAT.
+-		// For other protos FULLCONENAT is equivalent to MASQUERADE.
+-		return ret;
+-	}
+-
+-	if (nfproto == NFPROTO_IPV4) {
+-		ip = (ct_tuple_origin->dst).u3.ip;
+-	} else if (nfproto == NFPROTO_IPV6) {
+-		ip_6 = &(ct_tuple_origin->dst).u3;
+-	}
+-
+-	port = be16_to_cpu((ct_tuple_origin->dst).u.udp.port);
+-
+-	if (nfproto == NFPROTO_IPV4) {
+-		spin_lock_bh(&fullconenat_lock);
+-	} else if (nfproto == NFPROTO_IPV6) {
+-		spin_lock_bh(&fullconenat6_lock);
+-	}
+-
+-	/* find an active mapping based on the inbound port */
+-	if (nfproto == NFPROTO_IPV4) {
+-		mapping = get_mapping_by_ext_port(port, ip, net, zone);
+-	} else if (nfproto == NFPROTO_IPV6) {
+-		mapping_6 = get_mapping6_by_ext_port(port, ip_6, net, zone);
+-	}
+-
+-	if (nfproto == NFPROTO_IPV4) {
+-		if (mapping == NULL) {
+-			goto unlock;
+-		}
+-	} else if (nfproto == NFPROTO_IPV6) {
+-		if (mapping_6 == NULL) {
+-			goto unlock;
+-		}
+-	}
+-
+-	newrange->flags = NF_NAT_RANGE_MAP_IPS | NF_NAT_RANGE_PROTO_SPECIFIED;
+-	if (nfproto == NFPROTO_IPV4) {
+-		newrange->min_addr.ip = mapping->int_addr;
+-		newrange->max_addr.ip = mapping->int_addr;
+-		newrange->min_proto.udp.port = cpu_to_be16(mapping->int_port);
+-	} else if (nfproto == NFPROTO_IPV6) {
+-		newrange->min_addr = mapping_6->int_addr;
+-		newrange->max_addr = mapping_6->int_addr;
+-		newrange->min_proto.udp.port = cpu_to_be16(mapping_6->int_port);
+-	}
+-	newrange->max_proto = newrange->min_proto;
+-
+-	if (nfproto == NFPROTO_IPV4) {
+-		pr_debug("<INBOUND DNAT> %s ==> %pI4:%d\n",
+-			 nf_ct_stringify_tuple(ct_tuple_origin), &mapping->int_addr, mapping->int_port);
+-	} else if (nfproto == NFPROTO_IPV6) {
+-		pr_debug("<INBOUND DNAT> %s ==> [%pI6c]:%d\n",
+-			 fullcone_nf_ct_stringify_tuple6(ct_tuple_origin), &mapping_6->int_addr, mapping_6->int_port);
+-	}
+-
+-	ret = nf_nat_setup_info(ct, newrange, HOOK2MANIP(hooknum));
+-
+-	if (ret == NF_ACCEPT) {
+-		if (nfproto == NFPROTO_IPV4) {
+-			add_original_tuple_to_mapping(mapping, ct_tuple_origin);
+-			pr_debug
+-			    ("INBOUND: refer_count for mapping at ext_port %d is now %d\n",
+-			     mapping->port, mapping->refer_count);
+-		} else if (nfproto == NFPROTO_IPV6) {
+-			add_original_tuple_to_mapping6(mapping_6, ct_tuple_origin);
+-			pr_debug
+-			    ("INBOUND: refer_count for mapping_6 at ext_port %d is now %d\n",
+-			     mapping_6->port, mapping_6->refer_count);
+-		}
+-
+-	}
+-
+-unlock:
+-	if (nfproto == NFPROTO_IPV4) {
+-		spin_unlock_bh(&fullconenat_lock);
+-	} else if (nfproto == NFPROTO_IPV6) {
+-		spin_unlock_bh(&fullconenat6_lock);
+-	}
+-
+-	return ret;
+-
+-}
+-
+-static unsigned int nf_nat_handle_postrouting(u8 nfproto, struct sk_buff *skb, unsigned int hooknum,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-					      struct nf_nat_range2 *range, struct nf_nat_range2 *newrange,
+-#else
+-					      struct nf_nat_range *range, struct nf_nat_range *newrange,
+-#endif
+-					      const struct net_device *out)
+-{
+-	unsigned int ret;
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 3, 0)
+-	const struct nf_conntrack_zone *zone;
+-#else
+-	u16 zone;
+-#endif
+-	struct net *net;
+-	struct nf_conn *ct;
+-	enum ip_conntrack_info ctinfo;
+-	struct nf_conn_nat *nat;
+-	struct nf_conntrack_tuple *ct_tuple, *ct_tuple_origin;
+-	uint16_t port, original_port, want_port = 0;
+-	uint8_t protonum;
+-	bool is_src_mapping_active = false;
+-
+-	/* NFPROTO specific def */
+-	struct nat_mapping *mapping, *src_mapping;
+-	struct nat_mapping6 *mapping_6, *src_mapping_6;
+-
+-	__be32 ip;
+-	union nf_inet_addr *ip_6;
+-
+-	const struct rtable *rt;
+-	__be32 newsrc, nh;
+-
+-	/* NFPROTO specific def end */
+-
+-	WARN_ON(!(nfproto == NFPROTO_IPV4 || nfproto == NFPROTO_IPV6));
+-
+-	/* NFPROTO specific init */
+-	mapping = NULL;
+-	src_mapping = NULL;
+-	mapping_6 = NULL;
+-	src_mapping_6 = NULL;
+-
+-	ip = 0;
+-	ip_6 = NULL;
+-	/* NFPROTO specific init end */
+-
+-	original_port = 0;
+-	ret = NFT_CONTINUE;	// BUG: use XT_CONTINUE for Xtables
+-
+-	ct = nf_ct_get(skb, &ctinfo);
+-	net = nf_ct_net(ct);
+-	zone = nf_ct_zone(ct);
+-
+-	ct_tuple_origin = &(ct->tuplehash[IP_CT_DIR_ORIGINAL].tuple);
+-	protonum = (ct_tuple_origin->dst).protonum;
+-
+-	if (range->flags & NF_NAT_RANGE_MAP_IPS) {
+-		if (nfproto == NFPROTO_IPV4) {
+-			newrange->min_addr.ip = range->min_addr.ip;
+-			newrange->max_addr.ip = range->max_addr.ip;
+-		} else if (nfproto == NFPROTO_IPV6) {
+-			newrange->min_addr = range->min_addr;
+-			newrange->max_addr = range->max_addr;
+-		}
+-
+-	} else {
+-		if (nfproto == NFPROTO_IPV4) {
+-			rt = skb_rtable(skb);
+-			nh = rt_nexthop(rt, ip_hdr(skb)->daddr);
+-			newsrc = inet_select_addr(out, nh, RT_SCOPE_UNIVERSE);
+-
+-			if (unlikely(!newsrc))
+-				return NF_DROP;
+-			newrange->min_addr.ip = newsrc;
+-			newrange->max_addr.ip = newsrc;
+-		} else if (nfproto == NFPROTO_IPV6) {
+-			if (unlikely
+-			    (nat_ipv6_dev_get_saddr
+-			     (nf_ct_net(ct), out, &ipv6_hdr(skb)->daddr, 0, &(newrange->min_addr.in6)) < 0))
+-				return NF_DROP;
+-			newrange->max_addr = newrange->min_addr;
+-
+-		}
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 16, 0)
+-		nat = nf_ct_nat_ext_add(ct);
+-#else
+-		nat = nfct_nat(ct);
+-#endif
+-		if (likely(nat))
+-			nat->masq_index = out->ifindex;
+-
+-	}
+-
+-	if (protonum == IPPROTO_UDP) {
+-		if (nfproto == NFPROTO_IPV4) {
+-			ip = (ct_tuple_origin->src).u3.ip;
+-		} else if (nfproto == NFPROTO_IPV6) {
+-			ip_6 = &(ct_tuple_origin->src).u3;
+-		}
+-
+-		original_port = be16_to_cpu((ct_tuple_origin->src).u.udp.port);
+-
+-		if (nfproto == NFPROTO_IPV4) {
+-			spin_lock_bh(&fullconenat_lock);
+-		} else if (nfproto == NFPROTO_IPV6) {
+-			spin_lock_bh(&fullconenat6_lock);
+-		}
+-
+-		if (nfproto == NFPROTO_IPV4) {
+-			if (newrange->min_addr.ip != newrange->max_addr.ip)
+-				src_mapping =
+-				    get_mapping_by_int_src_inrange(ip,
+-								   original_port,
+-								   newrange->min_addr.ip, newrange->max_addr.ip);
+-			else
+-				src_mapping = get_mapping_by_int_src(ip, original_port, newrange->min_addr.ip);
+-		} else if (nfproto == NFPROTO_IPV6) {
+-			if (!nf_inet_addr_cmp(&newrange->min_addr, &newrange->max_addr))
+-				src_mapping_6 =
+-				    get_mapping6_by_int_src_inrange(ip_6,
+-								    original_port,
+-								    &newrange->min_addr, &newrange->max_addr);
+-			else
+-				src_mapping_6 = get_mapping6_by_int_src(ip_6, original_port, &newrange->min_addr);
+-		}
+-
+-		if (nfproto == NFPROTO_IPV4) {
+-			is_src_mapping_active = src_mapping != NULL && check_mapping(src_mapping, net, zone);
+-		} else if (nfproto == NFPROTO_IPV6) {
+-			is_src_mapping_active = src_mapping_6 != NULL && check_mapping6(src_mapping_6, net, zone);
+-		}
+-
+-		if (is_src_mapping_active) {
+-
+-			/* outbound nat: if a previously established mapping is active,
+-			 * we will reuse that mapping. */
+-
+-			newrange->flags = NF_NAT_RANGE_MAP_IPS | NF_NAT_RANGE_PROTO_SPECIFIED;
+-			if (nfproto == NFPROTO_IPV4) {
+-				newrange->min_proto.udp.port = cpu_to_be16(src_mapping->port);
+-			} else if (nfproto == NFPROTO_IPV6) {
+-				newrange->min_proto.udp.port = cpu_to_be16(src_mapping_6->port);
+-			}
+-
+-			newrange->max_proto = newrange->min_proto;
+-
+-			if (nfproto == NFPROTO_IPV4) {
+-				if (newrange->min_addr.ip != newrange->max_addr.ip) {
+-					newrange->min_addr.ip = src_mapping->addr;
+-					newrange->max_addr.ip = newrange->min_addr.ip;
+-				}
+-			} else if (nfproto == NFPROTO_IPV6) {
+-				if (!nf_inet_addr_cmp(&newrange->min_addr, &newrange->max_addr)) {
+-					newrange->min_addr = src_mapping_6->addr;
+-					newrange->max_addr = newrange->min_addr;
+-				}
+-			}
+-
+-		} else {
+-
+-			/* if not, we find a new external IP:port to map to.
+-			 * the SNAT may fail so we should re-check the mapped port later. */
+-
+-			if (nfproto == NFPROTO_IPV4) {
+-				if (newrange->min_addr.ip != newrange->max_addr.ip) {
+-					newrange->min_addr.ip =
+-					    find_leastused_ip(zone, range, ip, (ct_tuple_origin->dst).u3.ip);
+-					newrange->max_addr.ip = newrange->min_addr.ip;
+-				}
+-				want_port =
+-				    find_appropriate_port(net, zone, original_port, newrange->min_addr.ip, range);
+-			} else if (nfproto == NFPROTO_IPV6) {
+-
+-				if (!nf_inet_addr_cmp(&newrange->min_addr, &newrange->max_addr)) {
+-					find_leastused_ip6(zone, range, ip_6,
+-							   &(ct_tuple_origin->dst).u3, &newrange->min_addr);
+-					newrange->max_addr = newrange->min_addr;
+-				}
+-
+-				want_port =
+-				    find_appropriate_port6(net, zone, original_port, &newrange->min_addr, range);
+-			}
+-
+-			newrange->flags = NF_NAT_RANGE_MAP_IPS | NF_NAT_RANGE_PROTO_SPECIFIED;
+-			newrange->min_proto.udp.port = cpu_to_be16(want_port);
+-			newrange->max_proto = newrange->min_proto;
+-
+-			if (nfproto == NFPROTO_IPV4) {
+-				src_mapping = NULL;
+-			} else if (nfproto == NFPROTO_IPV6) {
+-				src_mapping_6 = NULL;
+-			}
+-
+-		}
+-	}
+-
+-	/* do SNAT now */
+-	ret = nf_nat_setup_info(ct, newrange, HOOK2MANIP(hooknum));
+-
+-	if (protonum != IPPROTO_UDP) {
+-		/* non-UDP packets, bailout */
+-		goto out;
+-	}
+-	if (ret != NF_ACCEPT) {
+-		/* failed SNAT, bailout */
+-		goto unlock;
+-	}
+-
+-	/* the reply tuple contains the mapped port. */
+-	ct_tuple = &(ct->tuplehash[IP_CT_DIR_REPLY].tuple);
+-	/* this is the resulted mapped port. */
+-	port = be16_to_cpu((ct_tuple->dst).u.udp.port);
+-
+-	if (nfproto == NFPROTO_IPV4) {
+-		pr_debug("<OUTBOUND SNAT> %s ==> %d\n", nf_ct_stringify_tuple(ct_tuple_origin), port);
+-	} else if (nfproto == NFPROTO_IPV6) {
+-		pr_debug("<OUTBOUND SNAT> %s ==> %d\n", fullcone_nf_ct_stringify_tuple6(ct_tuple_origin), port);
+-	}
+-
+-	/* save the mapping information into our mapping table */
+-
+-	if (nfproto == NFPROTO_IPV4) {
+-		mapping = src_mapping;
+-		if (mapping == NULL) {
+-			mapping = allocate_mapping(ip, original_port, port, (ct_tuple->dst).u3.ip);
+-		}
+-		if (likely(mapping != NULL)) {
+-			add_original_tuple_to_mapping(mapping, ct_tuple_origin);
+-			pr_debug
+-			    (" OUTBOUND: refer_count for mapping at ext_port %d is now %d\n",
+-			     mapping->port, mapping->refer_count);
+-		}
+-	} else if (nfproto == NFPROTO_IPV6) {
+-		mapping_6 = src_mapping_6;
+-		if (mapping_6 == NULL) {
+-			mapping_6 = allocate_mapping6(ip_6, original_port, port, &(ct_tuple->dst).u3);
+-		}
+-		if (likely(mapping_6 != NULL)) {
+-			add_original_tuple_to_mapping6(mapping_6, ct_tuple_origin);
+-			pr_debug
+-			    ("OUTBOUND: refer_count for mapping at ext_port %d is now %d\n",
+-			     mapping_6->port, mapping_6->refer_count);
+-		}
+-	}
+-
+-unlock:
+-	if (nfproto == NFPROTO_IPV4) {
+-		spin_unlock_bh(&fullconenat_lock);
+-	} else if (nfproto == NFPROTO_IPV6) {
+-		spin_unlock_bh(&fullconenat6_lock);
+-	}
+-
+-out:
+-	return ret;
+-}
+-
+-unsigned int nf_nat_fullcone_ipv4(struct sk_buff *skb, unsigned int hooknum,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				  struct nf_nat_range2 *range,
+-#else
+-				  struct nf_nat_range *range,
+-#endif
+-				  const struct net_device *out)
+-{
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-	struct nf_nat_range2 newrange;
+-#else
+-	struct nf_nat_range newrange;
+-#endif
+-
+-	WARN_ON(!(hooknum == NF_INET_POST_ROUTING || hooknum == NF_INET_PRE_ROUTING));
+-
+-	memset(&newrange.min_addr, 0, sizeof(newrange.min_addr));
+-	memset(&newrange.max_addr, 0, sizeof(newrange.max_addr));
+-	newrange.flags = range->flags | NF_NAT_RANGE_MAP_IPS;
+-	newrange.min_proto = range->min_proto;
+-	newrange.max_proto = range->max_proto;
+-
+-	switch (hooknum) {
+-	case NF_INET_PRE_ROUTING:
+-		/* inbound packets */
+-		return nf_nat_handle_prerouting(NFPROTO_IPV4, skb, hooknum, &newrange);
+-	case NF_INET_POST_ROUTING:
+-		/* outbound packets */
+-		return nf_nat_handle_postrouting(NFPROTO_IPV4, skb, hooknum, range, &newrange, out);
+-	}
+-
+-	WARN_ON(1);
+-	// logical error
+-	return 5;
+-}
+-
+-EXPORT_SYMBOL_GPL(nf_nat_fullcone_ipv4);
+-
+-#if IS_ENABLED(CONFIG_IPV6)
+-static int
+-nat_ipv6_dev_get_saddr(struct net *net, const struct net_device *dev,
+-		       const struct in6_addr *daddr, unsigned int srcprefs, struct in6_addr *saddr)
+-{
+-#ifdef CONFIG_IPV6_MODULE
+-	const struct nf_ipv6_ops *v6_ops = nf_get_ipv6_ops();
+-
+-	if (!v6_ops)
+-		return -EHOSTUNREACH;
+-
+-	return v6_ops->dev_get_saddr(net, dev, daddr, srcprefs, saddr);
+-#else
+-	return ipv6_dev_get_saddr(net, dev, daddr, srcprefs, saddr);
+-#endif
+-}
+-#endif
+-
+-unsigned int nf_nat_fullcone_ipv6(struct sk_buff *skb, unsigned int hooknum,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				  struct nf_nat_range2 *range,
+-#else
+-				  struct nf_nat_range *range,
+-#endif
+-				  const struct net_device *out)
+-{
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-	struct nf_nat_range2 newrange;
+-#else
+-	struct nf_nat_range newrange;
+-#endif
+-
+-	WARN_ON(!(hooknum == NF_INET_POST_ROUTING || hooknum == NF_INET_PRE_ROUTING));
+-
+-	memset(&newrange.min_addr, 0, sizeof(newrange.min_addr));
+-	memset(&newrange.max_addr, 0, sizeof(newrange.max_addr));
+-	newrange.flags = range->flags | NF_NAT_RANGE_MAP_IPS;
+-	newrange.min_proto = range->min_proto;
+-	newrange.max_proto = range->max_proto;
+-
+-	switch (hooknum) {
+-	case NF_INET_PRE_ROUTING:
+-		/* inbound packets */
+-		return nf_nat_handle_prerouting(NFPROTO_IPV6, skb, hooknum, &newrange);
+-	case NF_INET_POST_ROUTING:
+-		/* outbound packets */
+-		return nf_nat_handle_postrouting(NFPROTO_IPV6, skb, hooknum, range, &newrange, out);
+-	}
+-
+-	WARN_ON(1);
+-	// logical error
+-	return 5;
+-}
+-
+-EXPORT_SYMBOL_GPL(nf_nat_fullcone_ipv6);
+-
+-MODULE_LICENSE("GPL");
+-MODULE_AUTHOR("Syrone Wong <wong.syrone@gmail.com>");
+-MODULE_DESCRIPTION("Netfilter fullcone expression support library of RFC3489 full cone NAT");
+diff --git a/net/netfilter/nft_ext_fullcone.c b/net/netfilter/nft_ext_fullcone.c
+deleted file mode 100644
+index d845e54..0000000
+--- a/net/netfilter/nft_ext_fullcone.c
++++ /dev/null
+@@ -1,470 +0,0 @@
+-// SPDX-License-Identifier: GPL-2.0-only
+-
+-/*
+- * Nftables NAT extension: fullcone expression support
+- *
+- * Copyright (c) 2018 Chion Tang <tech@chionlab.moe>
+- *   Original xt_FULLCONENAT and related iptables extension author
+- * Copyright (c) 2019-2022 GitHub/llccd Twitter/@gNodeB
+- *   Added IPv6 support for xt_FULLCONENAT and ip6tables extension
+- *   Ported to recent kernel versions
+- * Copyright (c) 2022 Syrone Wong <wong.syrone@gmail.com>
+- *   Massively rewrite the whole module, split the original code into library and nftables 'fullcone' expression module
+- * Copyright (c) 2022 Alexandre Frade <kernel@xanmod.org>
+- *   Ported to latest kernel source tree
+- */
+-
+-#define pr_fmt(fmt) "fullcone " KBUILD_MODNAME ": " fmt
+-#define NF_FULLCONE_WORKQUEUE_NAME "fullcone " KBUILD_MODNAME ": wq"
+-
+-#include <linux/kernel.h>
+-#include <linux/init.h>
+-#include <linux/module.h>
+-#include <linux/netlink.h>
+-#include <linux/netfilter.h>
+-#include <linux/netfilter/nf_tables.h>
+-#include <net/netfilter/nf_tables.h>
+-#include <net/netfilter/nf_nat.h>
+-
+-#include <linux/workqueue.h>
+-
+-#include <net/netfilter/nf_nat_fullcone.h>
+-
+-static void nft_fullcone_set_regs(const struct nft_expr *expr, const struct nft_regs *regs,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				  struct nf_nat_range2 *range);
+-#else
+-				  struct nf_nat_range *range);
+-#endif
+-
+-#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
+-struct notifier_block ct_event_notifier;
+-#else
+-struct nf_ct_event_notifier ct_event_notifier;
+-#endif
+-static DEFINE_MUTEX(nf_ct_net_event_lock);
+-int ct_event_notifier_registered = 0;
+-
+-int module_refer_count = 0;
+-
+-static void gc_worker(struct work_struct *work);
+-static struct workqueue_struct *wq __read_mostly = NULL;
+-static DECLARE_DELAYED_WORK(gc_worker_wk, gc_worker);
+-
+-static void gc_worker(struct work_struct *work)
+-{
+-	nf_nat_fullcone_handle_dying_tuples();
+-}
+-
+-struct nft_fullcone {
+-	u32 flags;
+-	u8 sreg_proto_min;
+-	u8 sreg_proto_max;
+-};
+-
+-static const struct nla_policy nft_fullcone_policy[NFTA_FULLCONE_MAX + 1] = {
+-	[NFTA_FULLCONE_FLAGS] = {.type = NLA_U32 },
+-	[NFTA_FULLCONE_REG_PROTO_MIN] = {.type = NLA_U32 },
+-	[NFTA_FULLCONE_REG_PROTO_MAX] = {.type = NLA_U32 },
+-};
+-
+-/* conntrack destroy event callback function */
+-#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
+-static int ct_event_cb(struct notifier_block *this, unsigned long events, void *ptr)
+-{
+-	struct nf_ct_event *item = ptr;
+-#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0)
+-static int ct_event_cb(unsigned int events, const struct nf_ct_event *item)
+-{
+-#else
+-static int ct_event_cb(unsigned int events, struct nf_ct_event *item)
+-{
+-#endif
+-	struct nf_conn *ct;
+-	struct nf_conntrack_tuple *ct_tuple_reply, *ct_tuple_original;
+-	uint8_t protonum;
+-	struct tuple_list *dying_tuple_item;
+-
+-	ct = item->ct;
+-	/* we handle only conntrack destroy events */
+-	if (ct == NULL || !(events & (1 << IPCT_DESTROY))) {
+-		return 0;
+-	}
+-
+-	ct_tuple_original = &(ct->tuplehash[IP_CT_DIR_ORIGINAL].tuple);
+-
+-	ct_tuple_reply = &(ct->tuplehash[IP_CT_DIR_REPLY].tuple);
+-
+-	protonum = (ct_tuple_original->dst).protonum;
+-	if (protonum != IPPROTO_UDP) {
+-		return 0;
+-	}
+-
+-	dying_tuple_item = kmalloc(sizeof(struct tuple_list), GFP_ATOMIC);
+-
+-	if (dying_tuple_item == NULL) {
+-		pr_debug("warning: ct_event_cb(): kmalloc failed.\n");
+-		return 0;
+-	}
+-
+-	memcpy(&(dying_tuple_item->tuple_original), ct_tuple_original, sizeof(struct nf_conntrack_tuple));
+-	memcpy(&(dying_tuple_item->tuple_reply), ct_tuple_reply, sizeof(struct nf_conntrack_tuple));
+-
+-	nf_nat_fullcone_dying_tuple_list_add(&(dying_tuple_item->list));
+-
+-	if (wq != NULL)
+-		queue_delayed_work(wq, &gc_worker_wk, msecs_to_jiffies(100));
+-
+-	return 0;
+-}
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0) && !defined(CONFIG_NF_CONNTRACK_CHAIN_EVENTS)
+-static int exp_event_cb(unsigned int events, const struct nf_exp_event *item)
+-{
+-	return 0;
+-}
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+-static int nft_fullcone_validate(const struct nft_ctx *ctx, const struct nft_expr *expr)
+-#else
+-static int nft_fullcone_validate(const struct nft_ctx *ctx, const struct nft_expr *expr, const struct nft_data **data)
+-#endif
+-{
+-	int err;
+-
+-	err = nft_chain_validate_dependency(ctx->chain, NFT_CHAIN_T_NAT);
+-	if (err < 0)
+-		return err;
+-
+-	// TODO: check hooks
+-	return nft_chain_validate_hooks(ctx->chain, (1 << NF_INET_PRE_ROUTING) | (1 << NF_INET_POST_ROUTING));
+-}
+-
+-static int nft_fullcone_init(const struct nft_ctx *ctx, const struct nft_expr *expr, const struct nlattr *const tb[])
+-{
+-	int err;
+-	int register_ct_notifier_ret = 0;
+-
+-	err = nf_ct_netns_get(ctx->net, ctx->family);
+-
+-	mutex_lock(&nf_ct_net_event_lock);
+-
+-	module_refer_count++;
+-
+-	pr_debug("nft_fullcone_init(): module_refer_count is now %d\n", module_refer_count);
+-
+-	if (module_refer_count == 1) {
+-#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
+-		ct_event_notifier.notifier_call = ct_event_cb;
+-#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0)
+-		ct_event_notifier.ct_event = ct_event_cb;
+-		ct_event_notifier.exp_event = exp_event_cb;
+-#else
+-		ct_event_notifier.fcn = ct_event_cb;
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0) && !defined(CONFIG_NF_CONNTRACK_CHAIN_EVENTS)
+-		if (!READ_ONCE(ctx->net->ct.nf_conntrack_event_cb)) {
+-			nf_conntrack_register_notifier(ctx->net, &ct_event_notifier);
+-		}
+-#else
+-		register_ct_notifier_ret = nf_conntrack_register_notifier(ctx->net, &ct_event_notifier);
+-#endif
+-
+-		if (register_ct_notifier_ret) {
+-			/* non-zero means failure */
+-			pr_warn("failed to register a conntrack notifier. Disable active GC for mappings.\n");
+-		} else {
+-			ct_event_notifier_registered = 1;
+-			pr_debug("nft_fullcone_init(): ct_event_notifier registered\n");
+-		}
+-
+-	}
+-
+-	mutex_unlock(&nf_ct_net_event_lock);
+-
+-	return err;
+-}
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 2, 0)
+-static int nft_fullcone_dump(struct sk_buff *skb, const struct nft_expr *expr, bool reset)
+-#else
+-static int nft_fullcone_dump(struct sk_buff *skb, const struct nft_expr *expr)
+-#endif
+-{
+-	const struct nft_fullcone *priv = nft_expr_priv(expr);
+-
+-	if (priv->flags != 0 && nla_put_be32(skb, NFTA_FULLCONE_FLAGS, htonl(priv->flags)))
+-		goto nla_put_failure;
+-
+-	if (priv->sreg_proto_min) {
+-		if (nft_dump_register(skb, NFTA_FULLCONE_REG_PROTO_MIN,
+-				      priv->sreg_proto_min) ||
+-		    nft_dump_register(skb, NFTA_FULLCONE_REG_PROTO_MAX, priv->sreg_proto_max))
+-			goto nla_put_failure;
+-	}
+-
+-	return 0;
+-
+-nla_put_failure:
+-	return -1;
+-}
+-
+-/* nft_fullcone_set_regs sets nft_regs from nft_expr fullcone specific private data */
+-static void nft_fullcone_set_regs(const struct nft_expr *expr, const struct nft_regs *regs,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-				  struct nf_nat_range2 *range
+-#else
+-				  struct nf_nat_range *range
+-#endif
+-    )
+-{
+-	// private data connected via nft_expr_type.ops <==> nft_expr_ops.type
+-	// private data type from nft_expr_type.{policy,maxattr,ops}
+-	// private data size from nft_expr_ops.size
+-	struct nft_fullcone *priv = nft_expr_priv(expr);
+-	range->flags = priv->flags;
+-	if (priv->sreg_proto_min) {
+-		range->min_proto.all = (__force __be16)
+-		    nft_reg_load16(&regs->data[priv->sreg_proto_min]);
+-		range->max_proto.all = (__force __be16)
+-		    nft_reg_load16(&regs->data[priv->sreg_proto_max]);
+-	}
+-}
+-
+-static void nft_fullcone_ipv4_eval(const struct nft_expr *expr, struct nft_regs *regs, const struct nft_pktinfo *pkt)
+-{
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-	struct nf_nat_range2 range;
+-#else
+-	struct nf_nat_range range;
+-#endif
+-
+-	memset(&range, 0, sizeof(range));
+-	nft_fullcone_set_regs(expr, regs, &range);
+-	regs->verdict.code = nf_nat_fullcone_ipv4(pkt->skb, nft_hook(pkt), &range, nft_out(pkt));
+-}
+-
+-static void nft_fullcone_common_destory(const struct nft_ctx *ctx)
+-{
+-	mutex_lock(&nf_ct_net_event_lock);
+-
+-	module_refer_count--;
+-
+-	pr_debug("nft_fullcone_common_destory(): module_refer_count is now %d\n", module_refer_count);
+-
+-	if (module_refer_count == 0) {
+-		if (ct_event_notifier_registered) {
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0) && !defined(CONFIG_NF_CONNTRACK_CHAIN_EVENTS)
+-			nf_conntrack_unregister_notifier(ctx->net);
+-#else
+-			nf_conntrack_unregister_notifier(ctx->net, &ct_event_notifier);
+-#endif
+-			ct_event_notifier_registered = 0;
+-
+-			pr_debug("nft_fullcone_common_destory(): ct_event_notifier unregistered\n");
+-
+-		}
+-	}
+-
+-	mutex_unlock(&nf_ct_net_event_lock);
+-}
+-
+-static void nft_fullcone_ipv4_destroy(const struct nft_ctx *ctx, const struct nft_expr *expr)
+-{
+-	nft_fullcone_common_destory(ctx);
+-	nf_ct_netns_put(ctx->net, NFPROTO_IPV4);
+-}
+-
+-static struct nft_expr_type nft_fullcone_ipv4_type;
+-static const struct nft_expr_ops nft_fullcone_ipv4_ops = {
+-	.type = &nft_fullcone_ipv4_type,
+-	.size = NFT_EXPR_SIZE(sizeof(struct nft_fullcone)),
+-	.eval = nft_fullcone_ipv4_eval,
+-	.init = nft_fullcone_init,
+-	.destroy = nft_fullcone_ipv4_destroy,
+-	.dump = nft_fullcone_dump,
+-	.validate = nft_fullcone_validate,
+-};
+-
+-static struct nft_expr_type nft_fullcone_ipv4_type __read_mostly = {
+-	.family = NFPROTO_IPV4,
+-	.name = "fullcone",
+-	.ops = &nft_fullcone_ipv4_ops,
+-	.policy = nft_fullcone_policy,
+-	.maxattr = NFTA_FULLCONE_MAX,
+-	.owner = THIS_MODULE,
+-};
+-
+-#ifdef CONFIG_NF_TABLES_IPV6
+-static void nft_fullcone_ipv6_eval(const struct nft_expr *expr, struct nft_regs *regs, const struct nft_pktinfo *pkt)
+-{
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 18, 0)
+-	struct nf_nat_range2 range;
+-#else
+-	struct nf_nat_range range;
+-#endif
+-
+-	memset(&range, 0, sizeof(range));
+-	nft_fullcone_set_regs(expr, regs, &range);
+-	regs->verdict.code = nf_nat_fullcone_ipv6(pkt->skb, nft_hook(pkt), &range, nft_out(pkt));
+-}
+-
+-static void nft_fullcone_ipv6_destroy(const struct nft_ctx *ctx, const struct nft_expr *expr)
+-{
+-	nft_fullcone_common_destory(ctx);
+-	nf_ct_netns_put(ctx->net, NFPROTO_IPV6);
+-}
+-
+-static struct nft_expr_type nft_fullcone_ipv6_type;
+-static const struct nft_expr_ops nft_fullcone_ipv6_ops = {
+-	.type = &nft_fullcone_ipv6_type,
+-	.size = NFT_EXPR_SIZE(sizeof(struct nft_fullcone)),
+-	.eval = nft_fullcone_ipv6_eval,
+-	.init = nft_fullcone_init,
+-	.destroy = nft_fullcone_ipv6_destroy,
+-	.dump = nft_fullcone_dump,
+-	.validate = nft_fullcone_validate,
+-};
+-
+-static struct nft_expr_type nft_fullcone_ipv6_type __read_mostly = {
+-	.family = NFPROTO_IPV6,
+-	.name = "fullcone",
+-	.ops = &nft_fullcone_ipv6_ops,
+-	.policy = nft_fullcone_policy,
+-	.maxattr = NFTA_FULLCONE_MAX,
+-	.owner = THIS_MODULE,
+-};
+-
+-static int __init nft_fullcone_module_init_ipv6(void)
+-{
+-	return nft_register_expr(&nft_fullcone_ipv6_type);
+-}
+-
+-static void nft_fullcone_module_exit_ipv6(void)
+-{
+-	nft_unregister_expr(&nft_fullcone_ipv6_type);
+-}
+-#else
+-static inline int nft_fullcone_module_init_ipv6(void)
+-{
+-	return 0;
+-}
+-
+-static inline void nft_fullcone_module_exit_ipv6(void)
+-{
+-}
+-#endif
+-
+-#ifdef CONFIG_NF_TABLES_INET
+-static void nft_fullcone_inet_eval(const struct nft_expr *expr, struct nft_regs *regs, const struct nft_pktinfo *pkt)
+-{
+-	switch (nft_pf(pkt)) {
+-	case NFPROTO_IPV4:
+-		return nft_fullcone_ipv4_eval(expr, regs, pkt);
+-	case NFPROTO_IPV6:
+-		return nft_fullcone_ipv6_eval(expr, regs, pkt);
+-	}
+-
+-	WARN_ON_ONCE(1);
+-}
+-
+-static void nft_fullcone_inet_destroy(const struct nft_ctx *ctx, const struct nft_expr *expr)
+-{
+-	nft_fullcone_common_destory(ctx);
+-	nf_ct_netns_put(ctx->net, NFPROTO_INET);
+-}
+-
+-static struct nft_expr_type nft_fullcone_inet_type;
+-static const struct nft_expr_ops nft_fullcone_inet_ops = {
+-	.type = &nft_fullcone_inet_type,
+-	.size = NFT_EXPR_SIZE(sizeof(struct nft_fullcone)),
+-	.eval = nft_fullcone_inet_eval,
+-	.init = nft_fullcone_init,
+-	.destroy = nft_fullcone_inet_destroy,
+-	.dump = nft_fullcone_dump,
+-	.validate = nft_fullcone_validate,
+-};
+-
+-static struct nft_expr_type nft_fullcone_inet_type __read_mostly = {
+-	.family = NFPROTO_INET,
+-	.name = "fullcone",
+-	.ops = &nft_fullcone_inet_ops,
+-	.policy = nft_fullcone_policy,
+-	.maxattr = NFTA_FULLCONE_MAX,
+-	.owner = THIS_MODULE,
+-};
+-
+-static int __init nft_fullcone_module_init_inet(void)
+-{
+-	return nft_register_expr(&nft_fullcone_inet_type);
+-}
+-
+-static void nft_fullcone_module_exit_inet(void)
+-{
+-	nft_unregister_expr(&nft_fullcone_inet_type);
+-}
+-#else
+-static inline int nft_fullcone_module_init_inet(void)
+-{
+-	return 0;
+-}
+-
+-static inline void nft_fullcone_module_exit_inet(void)
+-{
+-}
+-#endif
+-
+-static int __init nft_fullcone_module_init(void)
+-{
+-	int ret;
+-
+-	ret = nft_fullcone_module_init_ipv6();
+-	if (ret < 0)
+-		return ret;
+-
+-	ret = nft_fullcone_module_init_inet();
+-	if (ret < 0) {
+-		nft_fullcone_module_exit_ipv6();
+-		return ret;
+-	}
+-
+-	ret = nft_register_expr(&nft_fullcone_ipv4_type);
+-	if (ret < 0) {
+-		nft_fullcone_module_exit_inet();
+-		nft_fullcone_module_exit_ipv6();
+-		return ret;
+-	}
+-
+-	wq = create_singlethread_workqueue(NF_FULLCONE_WORKQUEUE_NAME);
+-	if (wq == NULL) {
+-		pr_err("failed to create workqueue %s\n", NF_FULLCONE_WORKQUEUE_NAME);
+-	}
+-
+-	return ret;
+-}
+-
+-static void __exit nft_fullcone_module_exit(void)
+-{
+-	nft_fullcone_module_exit_ipv6();
+-	nft_fullcone_module_exit_inet();
+-	nft_unregister_expr(&nft_fullcone_ipv4_type);
+-
+-	if (wq) {
+-		cancel_delayed_work_sync(&gc_worker_wk);
+-		flush_workqueue(wq);
+-		destroy_workqueue(wq);
+-	}
+-
+-	nf_nat_fullcone_handle_dying_tuples();
+-	nf_nat_fullcone_destroy_mappings();
+-}
+-
+-module_init(nft_fullcone_module_init);
+-module_exit(nft_fullcone_module_exit);
+-
+-MODULE_LICENSE("GPL");
+-MODULE_AUTHOR("Syrone Wong <wong.syrone@gmail.com>");
+-MODULE_ALIAS_NFT_EXPR("fullcone");
+-MODULE_DESCRIPTION("Netfilter nftables fullcone expression support of RFC3489 full cone NAT");
+diff --git a/net/netfilter/xt_FLOWOFFLOAD.c b/net/netfilter/xt_FLOWOFFLOAD.c
+deleted file mode 100644
+index 26bb5fe..0000000
+--- a/net/netfilter/xt_FLOWOFFLOAD.c
++++ /dev/null
+@@ -1,708 +0,0 @@
+-/*
+- * Copyright (C) 2018-2021 Felix Fietkau <nbd@nbd.name>
+- *
+- * This program is free software; you can redistribute it and/or modify
+- * it under the terms of the GNU General Public License version 2 as
+- * published by the Free Software Foundation.
+- */
+-#include <linux/module.h>
+-#include <linux/init.h>
+-#include <linux/netfilter.h>
+-#include <linux/netfilter/x_tables.h>
+-#include <linux/netfilter/xt_FLOWOFFLOAD.h>
+-#include <linux/if_vlan.h>
+-#include <net/ip.h>
+-#include <net/netfilter/nf_conntrack.h>
+-#include <net/netfilter/nf_conntrack_extend.h>
+-#include <net/netfilter/nf_conntrack_helper.h>
+-#include <net/netfilter/nf_flow_table.h>
+-
+-struct xt_flowoffload_hook {
+-	struct hlist_node list;
+-	struct nf_hook_ops ops;
+-	struct net *net;
+-	bool registered;
+-	bool used;
+-};
+-
+-struct xt_flowoffload_table {
+-	struct nf_flowtable ft;
+-	struct hlist_head hooks;
+-	struct delayed_work work;
+-};
+-
+-struct nf_forward_info {
+-	const struct net_device *indev;
+-	const struct net_device *outdev;
+-	const struct net_device *hw_outdev;
+-	struct id {
+-		__u16	id;
+-		__be16	proto;
+-	} encap[NF_FLOW_TABLE_ENCAP_MAX];
+-	u8 num_encaps;
+-	u8 ingress_vlans;
+-	u8 h_source[ETH_ALEN];
+-	u8 h_dest[ETH_ALEN];
+-	enum flow_offload_xmit_type xmit_type;
+-};
+-
+-static DEFINE_SPINLOCK(hooks_lock);
+-
+-struct xt_flowoffload_table flowtable[2];
+-
+-static unsigned int
+-xt_flowoffload_net_hook(void *priv, struct sk_buff *skb,
+-			const struct nf_hook_state *state)
+-{
+-	struct vlan_ethhdr *veth;
+-	__be16 proto;
+-
+-	switch (skb->protocol) {
+-	case htons(ETH_P_8021Q):
+-		veth = (struct vlan_ethhdr *)skb_mac_header(skb);
+-		proto = veth->h_vlan_encapsulated_proto;
+-		break;
+-	case htons(ETH_P_PPP_SES):
+-		if (!nf_flow_pppoe_proto(skb, &proto))
+-			return NF_ACCEPT;
+-		break;
+-	default:
+-		proto = skb->protocol;
+-		break;
+-	}
+-
+-	switch (proto) {
+-	case htons(ETH_P_IP):
+-		return nf_flow_offload_ip_hook(priv, skb, state);
+-	case htons(ETH_P_IPV6):
+-		return nf_flow_offload_ipv6_hook(priv, skb, state);
+-	}
+-
+-	return NF_ACCEPT;
+-}
+-
+-static int
+-xt_flowoffload_create_hook(struct xt_flowoffload_table *table,
+-			   struct net_device *dev)
+-{
+-	struct xt_flowoffload_hook *hook;
+-	struct nf_hook_ops *ops;
+-
+-	hook = kzalloc(sizeof(*hook), GFP_ATOMIC);
+-	if (!hook)
+-		return -ENOMEM;
+-
+-	ops = &hook->ops;
+-	ops->pf = NFPROTO_NETDEV;
+-	ops->hooknum = NF_NETDEV_INGRESS;
+-	ops->priority = 10;
+-	ops->priv = &table->ft;
+-	ops->hook = xt_flowoffload_net_hook;
+-	ops->dev = dev;
+-
+-	hlist_add_head(&hook->list, &table->hooks);
+-	mod_delayed_work(system_power_efficient_wq, &table->work, 0);
+-
+-	return 0;
+-}
+-
+-static struct xt_flowoffload_hook *
+-flow_offload_lookup_hook(struct xt_flowoffload_table *table,
+-			 struct net_device *dev)
+-{
+-	struct xt_flowoffload_hook *hook;
+-
+-	hlist_for_each_entry(hook, &table->hooks, list) {
+-		if (hook->ops.dev == dev)
+-			return hook;
+-	}
+-
+-	return NULL;
+-}
+-
+-static void
+-xt_flowoffload_check_device(struct xt_flowoffload_table *table,
+-			    struct net_device *dev)
+-{
+-	struct xt_flowoffload_hook *hook;
+-
+-	if (!dev)
+-		return;
+-
+-	spin_lock_bh(&hooks_lock);
+-	hook = flow_offload_lookup_hook(table, dev);
+-	if (hook)
+-		hook->used = true;
+-	else
+-		xt_flowoffload_create_hook(table, dev);
+-	spin_unlock_bh(&hooks_lock);
+-}
+-
+-static void
+-xt_flowoffload_register_hooks(struct xt_flowoffload_table *table)
+-{
+-	struct xt_flowoffload_hook *hook;
+-
+-restart:
+-	hlist_for_each_entry(hook, &table->hooks, list) {
+-		if (hook->registered)
+-			continue;
+-
+-		hook->registered = true;
+-		hook->net = dev_net(hook->ops.dev);
+-		spin_unlock_bh(&hooks_lock);
+-		nf_register_net_hook(hook->net, &hook->ops);
+-		if (table->ft.flags & NF_FLOWTABLE_HW_OFFLOAD)
+-			table->ft.type->setup(&table->ft, hook->ops.dev,
+-					      FLOW_BLOCK_BIND);
+-		spin_lock_bh(&hooks_lock);
+-		goto restart;
+-	}
+-
+-}
+-
+-static bool
+-xt_flowoffload_cleanup_hooks(struct xt_flowoffload_table *table)
+-{
+-	struct xt_flowoffload_hook *hook;
+-	bool active = false;
+-
+-restart:
+-	spin_lock_bh(&hooks_lock);
+-	hlist_for_each_entry(hook, &table->hooks, list) {
+-		if (hook->used || !hook->registered) {
+-			active = true;
+-			continue;
+-		}
+-
+-		hlist_del(&hook->list);
+-		spin_unlock_bh(&hooks_lock);
+-		if (table->ft.flags & NF_FLOWTABLE_HW_OFFLOAD)
+-			table->ft.type->setup(&table->ft, hook->ops.dev,
+-					      FLOW_BLOCK_UNBIND);
+-		nf_unregister_net_hook(hook->net, &hook->ops);
+-		kfree(hook);
+-		goto restart;
+-	}
+-	spin_unlock_bh(&hooks_lock);
+-
+-	return active;
+-}
+-
+-static void
+-xt_flowoffload_check_hook(struct nf_flowtable *flowtable,
+-			  struct flow_offload *flow, void *data)
+-{
+-	struct xt_flowoffload_table *table;
+-	struct flow_offload_tuple *tuple0 = &flow->tuplehash[0].tuple;
+-	struct flow_offload_tuple *tuple1 = &flow->tuplehash[1].tuple;
+-	struct xt_flowoffload_hook *hook;
+-
+-	table = container_of(flowtable, struct xt_flowoffload_table, ft);
+-
+-	spin_lock_bh(&hooks_lock);
+-	hlist_for_each_entry(hook, &table->hooks, list) {
+-		if (hook->ops.dev->ifindex != tuple0->iifidx &&
+-		    hook->ops.dev->ifindex != tuple1->iifidx)
+-			continue;
+-
+-		hook->used = true;
+-	}
+-	spin_unlock_bh(&hooks_lock);
+-}
+-
+-static void
+-xt_flowoffload_hook_work(struct work_struct *work)
+-{
+-	struct xt_flowoffload_table *table;
+-	struct xt_flowoffload_hook *hook;
+-	int err;
+-
+-	table = container_of(work, struct xt_flowoffload_table, work.work);
+-
+-	spin_lock_bh(&hooks_lock);
+-	xt_flowoffload_register_hooks(table);
+-	hlist_for_each_entry(hook, &table->hooks, list)
+-		hook->used = false;
+-	spin_unlock_bh(&hooks_lock);
+-
+-	err = nf_flow_table_iterate(&table->ft, xt_flowoffload_check_hook,
+-				    NULL);
+-	if (err && err != -EAGAIN)
+-		goto out;
+-
+-	if (!xt_flowoffload_cleanup_hooks(table))
+-		return;
+-
+-out:
+-	queue_delayed_work(system_power_efficient_wq, &table->work, HZ);
+-}
+-
+-static bool
+-xt_flowoffload_skip(struct sk_buff *skb, int family)
+-{
+-	if (skb_sec_path(skb))
+-		return true;
+-
+-	if (family == NFPROTO_IPV4) {
+-		const struct ip_options *opt = &(IPCB(skb)->opt);
+-
+-		if (unlikely(opt->optlen))
+-			return true;
+-	}
+-
+-	return false;
+-}
+-
+-static enum flow_offload_xmit_type nf_xmit_type(struct dst_entry *dst)
+-{
+-	if (dst_xfrm(dst))
+-		return FLOW_OFFLOAD_XMIT_XFRM;
+-
+-	return FLOW_OFFLOAD_XMIT_NEIGH;
+-}
+-
+-static void nf_default_forward_path(struct nf_flow_route *route,
+-				    struct dst_entry *dst_cache,
+-				    enum ip_conntrack_dir dir,
+-				    struct net_device **dev)
+-{
+-	dev[!dir] = dst_cache->dev;
+-	route->tuple[!dir].in.ifindex	= dst_cache->dev->ifindex;
+-	route->tuple[dir].dst		= dst_cache;
+-	route->tuple[dir].xmit_type	= nf_xmit_type(dst_cache);
+-}
+-
+-static bool nf_is_valid_ether_device(const struct net_device *dev)
+-{
+-	if (!dev || (dev->flags & IFF_LOOPBACK) || dev->type != ARPHRD_ETHER ||
+-	    dev->addr_len != ETH_ALEN || !is_valid_ether_addr(dev->dev_addr))
+-		return false;
+-
+-	return true;
+-}
+-
+-static void nf_dev_path_info(const struct net_device_path_stack *stack,
+-			     struct nf_forward_info *info,
+-			     unsigned char *ha)
+-{
+-	const struct net_device_path *path;
+-	int i;
+-
+-	memcpy(info->h_dest, ha, ETH_ALEN);
+-
+-	for (i = 0; i < stack->num_paths; i++) {
+-		path = &stack->path[i];
+-		switch (path->type) {
+-		case DEV_PATH_ETHERNET:
+-		case DEV_PATH_DSA:
+-		case DEV_PATH_VLAN:
+-		case DEV_PATH_PPPOE:
+-			info->indev = path->dev;
+-			if (is_zero_ether_addr(info->h_source))
+-				memcpy(info->h_source, path->dev->dev_addr, ETH_ALEN);
+-
+-			if (path->type == DEV_PATH_ETHERNET)
+-				break;
+-			if (path->type == DEV_PATH_DSA) {
+-				i = stack->num_paths;
+-				break;
+-			}
+-
+-			/* DEV_PATH_VLAN and DEV_PATH_PPPOE */
+-			if (info->num_encaps >= NF_FLOW_TABLE_ENCAP_MAX) {
+-				info->indev = NULL;
+-				break;
+-			}
+-			if (!info->outdev)
+-				info->outdev = path->dev;
+-			info->encap[info->num_encaps].id = path->encap.id;
+-			info->encap[info->num_encaps].proto = path->encap.proto;
+-			info->num_encaps++;
+-			if (path->type == DEV_PATH_PPPOE)
+-				memcpy(info->h_dest, path->encap.h_dest, ETH_ALEN);
+-			break;
+-		case DEV_PATH_BRIDGE:
+-			if (is_zero_ether_addr(info->h_source))
+-				memcpy(info->h_source, path->dev->dev_addr, ETH_ALEN);
+-
+-			switch (path->bridge.vlan_mode) {
+-			case DEV_PATH_BR_VLAN_UNTAG_HW:
+-				info->ingress_vlans |= BIT(info->num_encaps - 1);
+-				break;
+-			case DEV_PATH_BR_VLAN_TAG:
+-				info->encap[info->num_encaps].id = path->bridge.vlan_id;
+-				info->encap[info->num_encaps].proto = path->bridge.vlan_proto;
+-				info->num_encaps++;
+-				break;
+-			case DEV_PATH_BR_VLAN_UNTAG:
+-				info->num_encaps--;
+-				break;
+-			case DEV_PATH_BR_VLAN_KEEP:
+-				break;
+-			}
+-			break;
+-		default:
+-			info->indev = NULL;
+-			break;
+-		}
+-	}
+-	if (!info->outdev)
+-		info->outdev = info->indev;
+-
+-	info->hw_outdev = info->indev;
+-
+-	if (nf_is_valid_ether_device(info->indev))
+-		info->xmit_type = FLOW_OFFLOAD_XMIT_DIRECT;
+-}
+-
+-static int nf_dev_fill_forward_path(const struct nf_flow_route *route,
+-				     const struct dst_entry *dst_cache,
+-				     const struct nf_conn *ct,
+-				     enum ip_conntrack_dir dir, u8 *ha,
+-				     struct net_device_path_stack *stack)
+-{
+-	const void *daddr = &ct->tuplehash[!dir].tuple.src.u3;
+-	struct net_device *dev = dst_cache->dev;
+-	struct neighbour *n;
+-	u8 nud_state;
+-
+-	if (!nf_is_valid_ether_device(dev))
+-		goto out;
+-
+-	n = dst_neigh_lookup(dst_cache, daddr);
+-	if (!n)
+-		return -1;
+-
+-	read_lock_bh(&n->lock);
+-	nud_state = n->nud_state;
+-	ether_addr_copy(ha, n->ha);
+-	read_unlock_bh(&n->lock);
+-	neigh_release(n);
+-
+-	if (!(nud_state & NUD_VALID))
+-		return -1;
+-
+-out:
+-	{
+-		struct net_device_path_ctx ctx = {
+-			.dev = dev,
+-		};
+-		memcpy(ctx.daddr, ha, ETH_ALEN);
+-		return dev_fill_forward_path(&ctx, stack);
+-	}
+-}
+-
+-static void nf_dev_forward_path(struct nf_flow_route *route,
+-				const struct nf_conn *ct,
+-				enum ip_conntrack_dir dir,
+-				struct net_device **devs)
+-{
+-	const struct dst_entry *dst = route->tuple[dir].dst;
+-	struct net_device_path_stack stack;
+-	struct nf_forward_info info = {};
+-	unsigned char ha[ETH_ALEN];
+-	int i;
+-
+-	if (nf_dev_fill_forward_path(route, dst, ct, dir, ha, &stack) >= 0)
+-		nf_dev_path_info(&stack, &info, ha);
+-
+-	devs[!dir] = (struct net_device *)info.indev;
+-	if (!info.indev)
+-		return;
+-
+-	route->tuple[!dir].in.ifindex = info.indev->ifindex;
+-	for (i = 0; i < info.num_encaps; i++) {
+-		route->tuple[!dir].in.encap[i].id = info.encap[i].id;
+-		route->tuple[!dir].in.encap[i].proto = info.encap[i].proto;
+-	}
+-	route->tuple[!dir].in.num_encaps = info.num_encaps;
+-	route->tuple[!dir].in.ingress_vlans = info.ingress_vlans;
+-
+-	if (info.xmit_type == FLOW_OFFLOAD_XMIT_DIRECT) {
+-		memcpy(route->tuple[dir].out.h_source, info.h_source, ETH_ALEN);
+-		memcpy(route->tuple[dir].out.h_dest, info.h_dest, ETH_ALEN);
+-		route->tuple[dir].out.ifindex = info.outdev->ifindex;
+-		route->tuple[dir].out.hw_ifindex = info.hw_outdev->ifindex;
+-		route->tuple[dir].xmit_type = info.xmit_type;
+-	}
+-}
+-
+-static int
+-xt_flowoffload_route(struct sk_buff *skb, const struct nf_conn *ct,
+-		     const struct xt_action_param *par,
+-		     struct nf_flow_route *route, enum ip_conntrack_dir dir,
+-		     struct net_device **devs)
+-{
+-	struct dst_entry *this_dst = skb_dst(skb);
+-	struct dst_entry *other_dst = NULL;
+-	struct flowi fl;
+-
+-	memset(&fl, 0, sizeof(fl));
+-	switch (xt_family(par)) {
+-	case NFPROTO_IPV4:
+-		fl.u.ip4.daddr = ct->tuplehash[dir].tuple.src.u3.ip;
+-		fl.u.ip4.flowi4_oif = xt_in(par)->ifindex;
+-		break;
+-	case NFPROTO_IPV6:
+-		fl.u.ip6.saddr = ct->tuplehash[!dir].tuple.dst.u3.in6;
+-		fl.u.ip6.daddr = ct->tuplehash[dir].tuple.src.u3.in6;
+-		fl.u.ip6.flowi6_oif = xt_in(par)->ifindex;
+-		break;
+-	}
+-
+-	nf_route(xt_net(par), &other_dst, &fl, false, xt_family(par));
+-	if (!other_dst)
+-		return -ENOENT;
+-
+-	nf_default_forward_path(route, this_dst, dir, devs);
+-	nf_default_forward_path(route, other_dst, !dir, devs);
+-
+-	if (route->tuple[dir].xmit_type	== FLOW_OFFLOAD_XMIT_NEIGH &&
+-	    route->tuple[!dir].xmit_type == FLOW_OFFLOAD_XMIT_NEIGH) {
+-		nf_dev_forward_path(route, ct, dir, devs);
+-		nf_dev_forward_path(route, ct, !dir, devs);
+-	}
+-
+-	return 0;
+-}
+-
+-static unsigned int
+-flowoffload_tg(struct sk_buff *skb, const struct xt_action_param *par)
+-{
+-	struct xt_flowoffload_table *table;
+-	const struct xt_flowoffload_target_info *info = par->targinfo;
+-	struct tcphdr _tcph, *tcph = NULL;
+-	enum ip_conntrack_info ctinfo;
+-	enum ip_conntrack_dir dir = IP_CT_DIR_ORIGINAL;
+-	struct nf_flow_route route = {};
+-	struct flow_offload *flow = NULL;
+-	struct net_device *devs[2] = {};
+-	struct nf_conn *ct;
+-	struct net *net;
+-
+-	if (xt_flowoffload_skip(skb, xt_family(par)))
+-		return XT_CONTINUE;
+-
+-	ct = nf_ct_get(skb, &ctinfo);
+-	if (ct == NULL)
+-		return XT_CONTINUE;
+-
+-	switch (ct->tuplehash[IP_CT_DIR_ORIGINAL].tuple.dst.protonum) {
+-	case IPPROTO_TCP:
+-		if (ct->proto.tcp.state != TCP_CONNTRACK_ESTABLISHED)
+-			return XT_CONTINUE;
+-
+-		tcph = skb_header_pointer(skb, par->thoff,
+-					  sizeof(_tcph), &_tcph);
+-		if (unlikely(!tcph || tcph->fin || tcph->rst))
+-			return XT_CONTINUE;
+-		break;
+-	case IPPROTO_UDP:
+-		break;
+-	default:
+-		return XT_CONTINUE;
+-	}
+-
+-	if (nf_ct_ext_exist(ct, NF_CT_EXT_HELPER) ||
+-	    ct->status & (IPS_SEQ_ADJUST | IPS_NAT_CLASH))
+-		return XT_CONTINUE;
+-
+-	if (!nf_ct_is_confirmed(ct))
+-		return XT_CONTINUE;
+-
+-	devs[dir] = xt_out(par);
+-	devs[!dir] = xt_in(par);
+-
+-	if (!devs[dir] || !devs[!dir])
+-		return XT_CONTINUE;
+-
+-	if (test_and_set_bit(IPS_OFFLOAD_BIT, &ct->status))
+-		return XT_CONTINUE;
+-
+-	dir = CTINFO2DIR(ctinfo);
+-
+-	if (xt_flowoffload_route(skb, ct, par, &route, dir, devs) < 0)
+-		goto err_flow_route;
+-
+-	flow = flow_offload_alloc(ct);
+-	if (!flow)
+-		goto err_flow_alloc;
+-
+-	flow_offload_route_init(flow, &route);
+-
+-	if (tcph) {
+-		ct->proto.tcp.seen[0].flags |= IP_CT_TCP_FLAG_BE_LIBERAL;
+-		ct->proto.tcp.seen[1].flags |= IP_CT_TCP_FLAG_BE_LIBERAL;
+-	}
+-
+-	table = &flowtable[!!(info->flags & XT_FLOWOFFLOAD_HW)];
+-
+-	net = read_pnet(&table->ft.net);
+-	if (!net)
+-		write_pnet(&table->ft.net, xt_net(par));
+-
+-	if (flow_offload_add(&table->ft, flow) < 0)
+-		goto err_flow_add;
+-
+-	xt_flowoffload_check_device(table, devs[0]);
+-	xt_flowoffload_check_device(table, devs[1]);
+-
+-	dst_release(route.tuple[!dir].dst);
+-
+-	return XT_CONTINUE;
+-
+-err_flow_add:
+-	flow_offload_free(flow);
+-err_flow_alloc:
+-	dst_release(route.tuple[!dir].dst);
+-err_flow_route:
+-	clear_bit(IPS_OFFLOAD_BIT, &ct->status);
+-
+-	return XT_CONTINUE;
+-}
+-
+-static int flowoffload_chk(const struct xt_tgchk_param *par)
+-{
+-	struct xt_flowoffload_target_info *info = par->targinfo;
+-
+-	if (info->flags & ~XT_FLOWOFFLOAD_MASK)
+-		return -EINVAL;
+-
+-	return 0;
+-}
+-
+-static struct xt_target offload_tg_reg __read_mostly = {
+-	.family		= NFPROTO_UNSPEC,
+-	.name		= "FLOWOFFLOAD",
+-	.revision	= 0,
+-	.targetsize	= sizeof(struct xt_flowoffload_target_info),
+-	.usersize	= sizeof(struct xt_flowoffload_target_info),
+-	.checkentry	= flowoffload_chk,
+-	.target		= flowoffload_tg,
+-	.me		= THIS_MODULE,
+-};
+-
+-static int flow_offload_netdev_event(struct notifier_block *this,
+-				     unsigned long event, void *ptr)
+-{
+-	struct xt_flowoffload_hook *hook0, *hook1;
+-	struct net_device *dev = netdev_notifier_info_to_dev(ptr);
+-
+-	if (event != NETDEV_UNREGISTER)
+-		return NOTIFY_DONE;
+-
+-	spin_lock_bh(&hooks_lock);
+-	hook0 = flow_offload_lookup_hook(&flowtable[0], dev);
+-	if (hook0)
+-		hlist_del(&hook0->list);
+-
+-	hook1 = flow_offload_lookup_hook(&flowtable[1], dev);
+-	if (hook1)
+-		hlist_del(&hook1->list);
+-	spin_unlock_bh(&hooks_lock);
+-
+-	if (hook0) {
+-		nf_unregister_net_hook(hook0->net, &hook0->ops);
+-		kfree(hook0);
+-	}
+-
+-	if (hook1) {
+-		nf_unregister_net_hook(hook1->net, &hook1->ops);
+-		kfree(hook1);
+-	}
+-
+-	nf_flow_table_cleanup(dev);
+-
+-	return NOTIFY_DONE;
+-}
+-
+-static struct notifier_block flow_offload_netdev_notifier = {
+-	.notifier_call	= flow_offload_netdev_event,
+-};
+-
+-static int nf_flow_rule_route_inet(struct net *net,
+-				   struct flow_offload *flow,
+-				   enum flow_offload_tuple_dir dir,
+-				   struct nf_flow_rule *flow_rule)
+-{
+-	const struct flow_offload_tuple *flow_tuple = &flow->tuplehash[dir].tuple;
+-	int err;
+-
+-	switch (flow_tuple->l3proto) {
+-	case NFPROTO_IPV4:
+-		err = nf_flow_rule_route_ipv4(net, flow, dir, flow_rule);
+-		break;
+-	case NFPROTO_IPV6:
+-		err = nf_flow_rule_route_ipv6(net, flow, dir, flow_rule);
+-		break;
+-	default:
+-		err = -1;
+-		break;
+-	}
+-
+-	return err;
+-}
+-
+-static struct nf_flowtable_type flowtable_inet = {
+-	.family		= NFPROTO_INET,
+-	.init		= nf_flow_table_init,
+-	.setup		= nf_flow_table_offload_setup,
+-	.action		= nf_flow_rule_route_inet,
+-	.free		= nf_flow_table_free,
+-	.hook		= xt_flowoffload_net_hook,
+-	.owner		= THIS_MODULE,
+-};
+-
+-static int init_flowtable(struct xt_flowoffload_table *tbl)
+-{
+-	INIT_DELAYED_WORK(&tbl->work, xt_flowoffload_hook_work);
+-	tbl->ft.type = &flowtable_inet;
+-	tbl->ft.flags = NF_FLOWTABLE_COUNTER;
+-
+-	return nf_flow_table_init(&tbl->ft);
+-}
+-
+-static int __init xt_flowoffload_tg_init(void)
+-{
+-	int ret;
+-
+-	register_netdevice_notifier(&flow_offload_netdev_notifier);
+-
+-	ret = init_flowtable(&flowtable[0]);
+-	if (ret)
+-		return ret;
+-
+-	ret = init_flowtable(&flowtable[1]);
+-	if (ret)
+-		goto cleanup;
+-
+-	flowtable[1].ft.flags |= NF_FLOWTABLE_HW_OFFLOAD;
+-
+-	ret = xt_register_target(&offload_tg_reg);
+-	if (ret)
+-		goto cleanup2;
+-
+-	return 0;
+-
+-cleanup2:
+-	nf_flow_table_free(&flowtable[1].ft);
+-cleanup:
+-	nf_flow_table_free(&flowtable[0].ft);
+-	return ret;
+-}
+-
+-static void __exit xt_flowoffload_tg_exit(void)
+-{
+-	xt_unregister_target(&offload_tg_reg);
+-	unregister_netdevice_notifier(&flow_offload_netdev_notifier);
+-	nf_flow_table_free(&flowtable[0].ft);
+-	nf_flow_table_free(&flowtable[1].ft);
+-}
+-
+-module_init(xt_flowoffload_tg_init);
+-module_exit(xt_flowoffload_tg_exit);
+-
+-MODULE_LICENSE("GPL");
+-MODULE_AUTHOR("Felix Fietkau <nbd@nbd.name>");
+-MODULE_DESCRIPTION("Netfilter FLOWOFFLOAD nf_flow_offload module");
+diff --git a/scripts/package/install-extmod-build b/scripts/package/install-extmod-build
+index 42dcf99..f12e1ff 100755
+--- a/scripts/package/install-extmod-build
++++ b/scripts/package/install-extmod-build
+@@ -48,9 +48,6 @@ mkdir -p "${destdir}"
+ 	fi
+ } | tar -c -f - -T - | tar -xf - -C "${destdir}"
+ 
+-# copy .config manually to be where it's expected to be
+-cp "${KCONFIG_CONFIG}" "${destdir}/.config"
+-
+ # When ${CC} and ${HOSTCC} differ, rebuild host programs using ${CC}.
+ #
+ # This caters to host programs that participate in Kbuild. objtool and
+diff --git a/scripts/package/mkdebian b/scripts/package/mkdebian
+index 3258676..d4b007b 100755
+--- a/scripts/package/mkdebian
++++ b/scripts/package/mkdebian
+@@ -249,7 +249,7 @@ EOF
+ fi
+ fi
+ 
+-if is_enabled CONFIG_DEBUG_INFO && [ "${DEB_DEBUG_PKG:-}" ]; then
++if is_enabled CONFIG_DEBUG_INFO; then
+ cat <<EOF >> debian/control
+ 
+ Package: linux-image-${KERNELRELEASE}-dbg
+diff --git a/scripts/setlocalversion b/scripts/setlocalversion
+index 362978d..28169d7 100755
+--- a/scripts/setlocalversion
++++ b/scripts/setlocalversion
+@@ -117,6 +117,7 @@ scm_version()
+ 		# If only the short version is requested, don't bother
+ 		# running further git commands
+ 		if $short; then
++			echo "+"
+ 			return
+ 		fi
+ 
+@@ -208,4 +209,4 @@ elif [ "${LOCALVERSION+set}" != "set" ]; then
+ 	scm_version="$(scm_version --short)"
+ fi
+ 
+-echo "${KERNELVERSION}${config_localversion}${LOCALVERSION}${scm_version}${file_localversion}"
++echo "${KERNELVERSION}${file_localversion}${config_localversion}${LOCALVERSION}${scm_version}"
+diff --git a/security/security.c b/security/security.c
+index ee6431c..cf1862b 100644
+--- a/security/security.c
++++ b/security/security.c
+@@ -514,7 +514,6 @@ int security_binder_set_context_mgr(const struct cred *mgr)
+ {
+ 	return call_int_hook(binder_set_context_mgr, mgr);
+ }
+-EXPORT_SYMBOL(security_binder_set_context_mgr);
+ 
+ /**
+  * security_binder_transaction() - Check if a binder transaction is allowed
+@@ -530,7 +529,6 @@ int security_binder_transaction(const struct cred *from,
+ {
+ 	return call_int_hook(binder_transaction, from, to);
+ }
+-EXPORT_SYMBOL(security_binder_transaction);
+ 
+ /**
+  * security_binder_transfer_binder() - Check if a binder transfer is allowed
+@@ -546,7 +544,6 @@ int security_binder_transfer_binder(const struct cred *from,
+ {
+ 	return call_int_hook(binder_transfer_binder, from, to);
+ }
+-EXPORT_SYMBOL(security_binder_transfer_binder);
+ 
+ /**
+  * security_binder_transfer_file() - Check if a binder file xfer is allowed
+@@ -563,7 +560,6 @@ int security_binder_transfer_file(const struct cred *from,
+ {
+ 	return call_int_hook(binder_transfer_file, from, to, file);
+ }
+-EXPORT_SYMBOL(security_binder_transfer_file);
+ 
+ /**
+  * security_ptrace_access_check() - Check if tracing is allowed

@@ -1,0 +1,29 @@
+# XanMod commits that are not needed for a headless KVM/QEMU + virtio guest.
+# One exact commit subject per line. Used by scripts/trim-xanmod.py.
+XANMOD: kbuild: deb-pkg: Create -dbg when make DEB_DEBUG_PKG=1
+kbuild: Re-add .config file required to sign external modules
+XANMOD: blk-wbt: Set wbt_default_latency_nsec() to 2msec
+XANMOD: kconfig: add 500Hz timer interrupt kernel config option
+XANMOD: cpufreq: tunes ondemand and conservative governor for performance
+XANMOD: scripts/setlocalversion: remove '+' tag for git repo short version
+XANMOD: scripts/setlocalversion: Move localversion* files to the end
+firmware: Enable stateless firmware loading
+drivers: initialize ata before graphics
+ZEN: input/evdev: Use call_rcu when detaching client
+ZEN: dm-crypt: Disable workqueues for crypto ops
+netfilter: add xt_FLOWOFFLOAD target
+netfilter: Add netfilter nf_tables fullcone support
+extcon: Add driver for Steam Deck
+hwmon: Add driver for Steam Deck's EC sensors
+hwmon: steamdeck-hwmon: Add support for max battery level/rate
+leds: steamdeck: Add support for Steam Deck LED
+mfd: Add MFD core driver for Steam Deck
+mfd: steamdeck: Expose controller board power in sysfs
+binder: turn into module
+binder: give binder_alloc its own debug mask file
+wait: allow to use __wake_up_pollfree() from GPL modules
+file: export file_close_fd() instead of close_fd_get_file()
+PCI: Enable overrides for missing ACS capabilities
+sysctl: add sysctl to disallow unprivileged CLONE_NEWUSER by default
+XANMOD: Add GPLv2 license file
+XANMOD: .gitlab-ci: Add gitlab-ci.yml file

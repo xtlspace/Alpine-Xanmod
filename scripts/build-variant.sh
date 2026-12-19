@@ -26,9 +26,9 @@ cd "$workspace"
 
 echo ">> Installing Alpine build dependencies"
 apk add --no-cache \
-	alpine-sdk abuild build-base clang lld llvm pahole bc perl \
+	alpine-sdk abuild build-base clang lld llvm bc perl \
 	openssl openssl-dev zstd python3 bash mawk diffutils findutils grep sed \
-	elfutils elfutils-dev linux-headers bpftool kmod tar xz bzip2 \
+	elfutils elfutils-dev linux-headers kmod tar xz bzip2 \
 	gmp-dev mpc1-dev mpfr-dev patch git flex bison ca-certificates \
 	installkernel mkinitfs >/dev/null
 

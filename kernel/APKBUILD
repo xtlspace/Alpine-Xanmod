@@ -12,9 +12,13 @@ esac
 pkgname=linux-xanmod-$_flavor
 pkgver=7.3.9
 _xanmod=1
+# Packaging revision within one XanMod suffix (0-9). Bumped when packaging or
+# trimming changes without an upstream version change.
+_pkgrev=1
 # Map XanMod's -xanmodN suffix to Alpine's pkgrel so that xanmod2 upgrades
-# xanmod1 even when the upstream kernel version is unchanged.
-pkgrel=$_xanmod
+# xanmod1 even when the upstream kernel version is unchanged; _pkgrev allows
+# packaging rebuilds to upgrade the previous r1 package.
+pkgrel=$((_xanmod * 10 + _pkgrev))
 pkgdesc="XanMod VM-oriented kernel ($_flavor) for Alpine Linux"
 url="https://xanmod.org/"
 arch="x86_64"
@@ -22,10 +26,11 @@ license="GPL-2.0-only"
 depends="initramfs-generator"
 _depends_dev="perl gmp-dev mpc1-dev mpfr-dev elfutils-dev bash flex bison zstd"
 makedepends="$_depends_dev sed installkernel bc linux-headers
-	openssl-dev>3 mawk diffutils elfutils findutils grep zstd pahole
-	python3 gcc>=13.1.1_git20230624 bpftool clang lld llvm bzip2"
+	openssl-dev>3 mawk diffutils elfutils findutils grep zstd patch
+	python3 gcc>=13.1.1_git20230624 clang lld llvm bzip2"
 options="!strip !check"
 source="linux-${pkgver}-xanmod${_xanmod}.tar.bz2::https://gitlab.com/xanmod/linux/-/archive/${pkgver}-xanmod${_xanmod}/linux-${pkgver}-xanmod${_xanmod}.tar.bz2
+	xanmod-trim.patch
 	x64v1.config
 	x64v2.config
 	x64v3.config
@@ -87,10 +92,6 @@ build() {
 		CC=clang \
 		AWK="${AWK:-mawk}" \
 		KBUILD_BUILD_VERSION="$((pkgrel + 1))-AlpineXanMod"
-
-	if grep -q '^CONFIG_DEBUG_INFO_BTF=y' .config; then
-		bpftool btf dump file vmlinux format c > vmlinux.h
-	fi
 }
 
 _package() {
@@ -143,10 +144,6 @@ _dev() {
 	cp -a "$_builddir"/.config "$_builddir"/localversion-xanmod "$dir"/
 	install -D -t "$dir"/certs "$_builddir"/certs/signing_key.x509 || :
 
-	if grep -q '^CONFIG_DEBUG_INFO_BTF=y' "$_builddir"/.config; then
-		install -Dm644 "$_builddir"/vmlinux.h -t "$dir"/
-	fi
-
 	make -C "$builddir" \
 		O="$dir" \
 		ARCH=x86_64 \
@@ -183,7 +180,8 @@ _dev() {
 
 sha512sums="
 ef5b2f283f025f2e842af6a95103c8b23e5ec8dfaf0d186afa0b53d39c87c17a295a6bd96a43e4d89020025d815adca324164843b0da155b852481da6849f35c  linux-7.3.9-xanmod1.tar.bz2
-3fa1e5c90db8db2d9d13fedc7c7ec11337ae6f02a527c90281195ac83fe33ec379620c6cb9b3e59d3c7603c986588b44bb6ebfe4044b1657c9b9d2180b756a48  x64v1.config
-11e93116a0cb200fc4e64703f05450207ceb578c66734623a5466caa75e54e52aeb981b311b066ed63ba0a66b89a776c8a516b83d827759d10a839db2f942089  x64v2.config
-6af38c646cddb671a2d2178d75114690e8e960d6033be5ec58619f4934cde665770772029de82429b9e81dd3b3659ffa1c5ae52859cea0ba7c489784425ef025  x64v3.config
+14877c4a44b37bd0c0b3a70f01ed74e81299c99248440ee308b8911eb40161cc63ea7f7f5a179af7ebb1246efe11a4c52edfae8ae4a9e1a42b3ecb2914713f4b  xanmod-trim.patch
+0b270b3e87625fae64be5d0d4a8b39d76bcc0786e1238f1aafc7ed698343ec498a3ee44f59d891736c4f5f212e4c75b60075b448dce40c939af839912052467c  x64v1.config
+c1b5e1d5b286bccbda34535cf2c92d658c2866446f6a1bafe8af68c832eceb228a3560d316a0eb73b4738778022cad3851a07e3afa39b0c829ff4490c7976e2f  x64v2.config
+4222f4f729ea7d417d3908b91e429abc3562c9216fdb0fcfdf2ff4352ad94781cd3e5d23cdcb40f360c7599e46e587484b5d9c2b953d8bb4f82cbfe711cac164  x64v3.config
 "

@@ -44,11 +44,17 @@ if [ -z "$srctree" ]; then
 	exit 1
 fi
 
+echo ">> Trimming non-virt XanMod commits"
+python3 "$repo_root/scripts/trim-xanmod.py" \
+	"$srctree" "$tag" "$repo_root/scripts/xanmod-drop.txt" \
+	"$repo_root/kernel/xanmod-trim.patch"
+
 sh "$repo_root/scripts/generate-configs.sh" "$srctree" "$repo_root/kernel"
 python3 "$repo_root/scripts/update-apkbuild.py" \
 	"$repo_root/kernel/APKBUILD" \
 	"$pkgver" "$xanmod" \
 	"$tarball" \
+	"$repo_root/kernel/xanmod-trim.patch" \
 	"$repo_root/kernel/x64v1.config" \
 	"$repo_root/kernel/x64v2.config" \
 	"$repo_root/kernel/x64v3.config"

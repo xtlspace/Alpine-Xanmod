@@ -1,12 +1,14 @@
 # Alpine-Xanmod
 
 将 [XanMod](https://xanmod.org/) 内核移植到 Alpine Linux edge，并通过 GitHub Actions
-每日检查上游新版本、在 Alpine 容器中构建三套 x86-64 微架构变体，发布为可被 `apk`
+每周检查上游新版本、在 Alpine 容器中构建三套 x86-64 微架构变体，发布为可被 `apk`
 直接使用的本地/在线 APK 仓库。
 
-> 配置以 Alpine 官方 `virt.x86_64.config` 为基础（面向 KVM/QEMU、云主机等虚拟机），
-> 并合入 XanMod 的关键性能设置；**不适用于裸机**，可能缺少物理网卡、WiFi、GPU、
-> 声卡、传感器等驱动。
+> 当前为 **无头 KVM/QEMU + virtio 专用裁剪版**：以 Alpine 官方 `virt.x86_64.config`
+> 为基础，移除了与 virt 无关的 XanMod 补丁，并关闭图形/音频/USB/输入设备/
+> 物理网卡与无线驱动、全部 DEBUG_INFO/DWARF/BTF，以及大部分防火墙与文件系统扩展。
+> 仅保留 virtio 与最小 QEMU 兼容驱动（`e1000`/`e1000e`、`ata_piix`、`BLK_DEV_SR`、
+> `ISO9660_FS`）。**不适用于裸机**。
 
 ## 构建产物
 
@@ -21,9 +23,10 @@
 | `linux-xanmod-x64v2-dev` | x64v2 内核头文件与模块构建环境 |
 | `linux-xanmod-x64v1-dev` | x64v1 内核头文件与模块构建环境 |
 
-内核版本示例：`7.3.9-xanmod1-x64v3`。APK 包版本为 `7.3.9-r1`
-（XanMod 的 `-xanmod1` 后缀映射到 Alpine 的 `pkgrel`，这样同一内核版本的
-`xanmod2` 也能正常升级 `xanmod1`）。安装后对应文件：
+内核版本示例：`7.3.9-xanmod1-x64v3`。APK 包版本为 `7.3.9-r11`
+（`pkgrel = _xanmod * 10 + _pkgrev`：XanMod 的 `-xanmodN` 后缀保证同一内核版本的
+`xanmod2` 可升级 `xanmod1`，`_pkgrev` 用于当前裁剪配置从旧的 `r1` 升级到 `r11`）。
+安装后对应文件：
 
 - `/boot/vmlinuz-x64v3`、`/boot/initramfs-x64v3`
 - `/boot/config-7.3.9-xanmod1-x64v3`、`/boot/System.map-7.3.9-xanmod1-x64v3`
@@ -33,39 +36,72 @@
 `-dev` 包头文件目录：`/usr/src/linux-headers-7.3.9-xanmod1-x64v3/`，并带有
 `/lib/modules/<release>/build` 符号链接（与 Alpine 官方内核包一致）。
 
-## 配置来源与 Alpine 适配
+## 配置来源与裁剪内容
 
 内核配置以仓库中的 Alpine edge `main/linux-lts/virt.x86_64.config`
 （`configs/virt.x86_64.config`）为基础，由 `scripts/generate-configs.sh`
-自动生成三份变体配置，并合入 XanMod 的关键性能选项：
+自动生成三份变体配置（约 **533 个模块 / 1451 个内置项**，裁剪前约 890 / 1720），
+并合入 XanMod 中仍适合 virt 的选项：
 
 - `CONFIG_X86_64_VERSION=1/2/3`
 - 抢占与调度：`CONFIG_PREEMPT_DYNAMIC=y`、`CONFIG_PREEMPT_LAZY=y`、
   `CONFIG_HZ=250`、`CONFIG_NO_HZ_IDLE=y`、`CONFIG_SCHED_AUTOGROUP=y`、
   `CONFIG_SCHED_CORE=y`、`CONFIG_SCHED_CLASS_EXT=y`
-- 网络默认：`CONFIG_TCP_CONG_BBR=y` + 默认 BBR，`CONFIG_NET_SCH_FQ=y` +
+- 网络默认：`CONFIG_TCP_CONG_BBR=y` + 默认 BBRv3，`CONFIG_NET_SCH_FQ=y` +
   默认 `fq` qdisc
-- Alpine VM 适配：
-  - 内核镜像使用 gzip 压缩（`CONFIG_KERNEL_GZIP=y`），兼容 Alpine 常用的
-    extlinux/syslinux、GRUB 等引导方式
-  - 内核模块启用 gzip 压缩（`CONFIG_MODULE_COMPRESS=y` +
-    `CONFIG_MODULE_COMPRESS_GZIP=y`），减小 APK 体积并匹配 Alpine mkinitfs
-  - 启用 `CONFIG_UEVENT_HELPER=y` 与 `/sbin/hotplug`
-  - 启用 `CONFIG_IKCONFIG=y` / `CONFIG_IKCONFIG_PROC=y`（`/proc/config.gz`）
-  - 启用并校验 virtio、EFI stub、initramfs、ext4/xfs/btrfs/overlayfs/squashfs 等
-    VM 启动必需项
+- Alpine VM 适配：gzip 内核镜像/模块压缩、`UEVENT_HELPER`、`IKCONFIG_PROC`（`/proc/config.gz`）、
+  gzip initramfs 支持、virtio/EFI stub/initramfs 等启动必需项
 
-由于使用 virt 配置，编译目标数量相比 XanMod 官方全功能配置大幅减少（约 900 个模块、
-1700 个内置项），构建速度和 APK 体积都会明显下降。`configs/virt.x86_64.config`
-可随 Alpine 官方 virt 配置更新而替换，随后重新生成 `kernel/x64v*.config`。
+### 回退的 XanMod 提交
+
+`scripts/xanmod-drop.txt` 列出与无头 virt 无关的提交；`scripts/trim-xanmod.py`
+在 `prepare` 阶段从 XanMod GitLab 拉取对应反向补丁，生成 `kernel/xanmod-trim.patch`
+（APKBUILD `prepare()` 自动正向应用）。当前回退 27 个提交：
+
+- Steam Deck 硬件支持（6 个提交）
+- Android Binder 模块化及配套导出（4 个提交）
+- `xt_FLOWOFFLOAD`、nf_tables fullcone
+- Debian 打包 `-dbg`、GPLv2 LICENSE 文件、`.gitlab-ci.yml`
+- 500Hz HZ 配置项、cpufreq ondemand/conservative 调优
+- stateless firmware 路径、ATA/GPU 初始化顺序、PCI ACS override、
+  `CLONE_NEWUSER` sysctl、evdev `call_rcu`、dm-crypt workqueue 优化
+- 两个 `scripts/setlocalversion` 改动、blk-wbt 调优、外部模块 `.config` 补丁
+
+保留的 XanMod 改动：x86-64 ISA/uarch 与 AVX2 FP 防护、调度/内存/VFS 优化、
+rq_affinity/mq-deadline、BBRv3、TCP collapse sysctl、编译优化标志、
+默认关闭 `SYMBOLIC_ERRNAME`/`DEBUG_BUGVERBOSE`。
+
+### 关闭的功能/驱动
+
+- **DEBUG_INFO / DWARF5 / BTF / BTF_MODULES 全部关闭**（`CONFIG_DEBUG_INFO_NONE=y`），
+  因此构建更快、包更小，`-dev` 包不再提供 `vmlinux.h`，也没有 `bpftool`/`pahole` 构建依赖；
+  无 bpftrace/eBPF CO-RE 类型信息
+- 图形/显示：`DRM`、`FB`（保留 `VT` + `VGA_CONSOLE` 文本控制台兜底）
+- 音频：`SOUND` / `SND`
+- USB、输入设备驱动（`INPUT_EVDEV`/鼠标/键盘等）与 `HID`
+- 物理网卡/无线网卡：仅保留 `virtio-net` 和 QEMU 兼容 `e1000`/`e1000e`
+- 非 KVM 客户机：关闭 Xen、Hyper-V、VMware、VirtualBox、KVM 宿主模块；
+  保留 `KVM_GUEST`/`PARAVIRT`/virtio
+- 物理硬件支持：传感器、风扇、热管理驱动、cpufreq、看门狗、MFD、LED、电源、
+  I2C/SPI/MMC/MTD/IIO、物理加密加速卡（CCP/QAT/Padlock）等
+- 文件系统：移除 NFS/NFSD/CIFS/SMB、F2FS、JFS、GFS2、OCFS2、NILFS2、EROFS、
+  NTFS/NTFS3、exFAT、UDF、MSDOS 等；保留 ext4/xfs/btrfs/vfat/ISO9660（QEMU CDROM
+  兜底）/overlayfs/squashfs/FUSE/9p/virtiofs
+- netfilter：仅保留 nftables 常用核心（`NF_TABLES`、conntrack、NAT、ct/log/limit/
+  masq/redir/reject 等）；关闭 legacy iptables/ip6tables/ebtables、xtables、
+  flowtable、协议 helper 与冷门 NFT 扩展
+
+`configs/virt.x86_64.config` 可随 Alpine 官方 virt 配置更新而替换；XanMod 新版本
+如导致反向补丁上下文冲突，`prepare` job 会失败并提示更新 `scripts/xanmod-drop.txt`
+或补丁生成逻辑。
 
 ## 首次配置 GitHub
 
 仓库已包含：
 
-- `kernel/APKBUILD`、三份配置
-- `scripts/`：版本探测、配置生成、APKBUILD 更新、容器内构建、仓库签名
-- `.github/workflows/build.yml`：每日 03:00 UTC 检查 + 手动触发
+- `kernel/APKBUILD`、`kernel/xanmod-trim.patch`、三份配置、`configs/virt.x86_64.config`
+- `scripts/`：版本探测、XanMod 反向补丁生成、配置生成、APKBUILD 更新、容器内构建、仓库签名
+- `.github/workflows/build.yml`：每周一 03:00 UTC 检查 + 手动触发
 - `keys/alpine-xanmod.rsa.pub`：APK 仓库签名公钥（公钥，可公开）
 
 需要你手动设置三处：
@@ -126,12 +162,12 @@ https://<github用户名>.github.io/Alpine-Xanmod/keys/alpine-xanmod.rsa.pub
 
 `Settings -> Actions -> General -> Workflow permissions` 选择
 **Read and write permissions**（工作流需要创建 Release 并把更新后的
-`kernel/APKBUILD` 和三份配置提交回 `main`）。
+`kernel/APKBUILD`、`kernel/xanmod-trim.patch` 和三份配置提交回 `main`）。
 
 ### 4. 首次构建
 
 在 `Actions` 页面选择 **Build XanMod APK repository**，点击
-**Run workflow** 手动触发一次；之后每天 UTC 03:00 自动检查上游
+**Run workflow** 手动触发一次；之后**每周一 UTC 03:00** 自动检查上游
 `xanmod/linux` 的最新主线稳定 tag（排除 RT 分支），只有出现新版本且对应
 GitHub Release 不存在时才会编译。
 
@@ -200,14 +236,16 @@ apk add linux-xanmod-x64v3-dev
 1. `resolve`：调用 GitLab API 获取 `xanmod/linux` tags，选出最高版本的主线稳定
    tag（匹配 `^[0-9]+\.[0-9]+\.[0-9]+-xanmod[0-9]+$`，自动排除 `-rt`），与已有
    GitHub Release 比较决定是否构建
-2. `prepare`：在 `alpine:edge` 容器中下载对应 tag 的 GitLab 归档，基于
+2. `prepare`：在 `alpine:edge` 容器中下载对应 tag 的 GitLab 归档，调用
+   `scripts/trim-xanmod.py` 生成/应用反向补丁 `kernel/xanmod-trim.patch`，基于
    `configs/virt.x86_64.config` 重新生成三份配置并更新 `kernel/APKBUILD` 的
    `pkgver`、`_xanmod` 和 `sha512sums`
 3. `build`：矩阵并行构建 `x64v3` / `x64v2` / `x64v1`，每个变体独立 runner，通过
    `abuild` 测试并打包，产物上传为 workflow artifact
 4. `publish`：合并所有 APK，生成并签名 `APKINDEX.tar.gz`；创建/更新 GitHub
    Release（含 APK、索引、公钥、SHA256SUMS 与整包 tar.gz）；将更新后的
-   `kernel/APKBUILD` 与配置提交回 `main`；上传 Pages 站点 artifact
+   `kernel/APKBUILD`、`kernel/xanmod-trim.patch` 与配置提交回 `main`；
+   上传 Pages 站点 artifact
 5. `pages`：使用官方 Pages Actions 将 `site/` 部署到 GitHub Pages
 
 ## 本地验证脚本（可选）
@@ -217,7 +255,7 @@ apk add linux-xanmod-x64v3-dev
 ```sh
 # 生成配置并更新 APKBUILD（需要 alpine:edge）
 docker run --rm -v "$PWD:/workspace" -w /workspace alpine:edge sh -c '
-  apk add --no-cache bash curl ca-certificates tar bzip2 make build-base \
+  apk add --no-cache bash curl ca-certificates git patch tar bzip2 make build-base \
     flex bison bc perl python3 clang lld llvm gmp-dev mpc1-dev mpfr-dev \
     diffutils findutils grep sed mawk >/dev/null
   sh scripts/prepare-version.sh 7.3.9-xanmod1
@@ -233,8 +271,11 @@ FLAVOR=x64v3 ABUILD_PRIVATE_KEY="$(base64 -w0 .secrets/alpine-xanmod.rsa)" \
 
 - 内核源码来自 XanMod 官方 GitLab：`https://gitlab.com/xanmod/linux`
 - 内核许可证：GPL-2.0-only
-- 该内核基于 Alpine virt 配置，仅面向虚拟机/云主机；如需裸机使用，需要自行补充
-  对应硬件驱动并重新生成配置
+- 该内核为无头 KVM/QEMU + virtio 裁剪版（保留 `e1000`/`e1000e`、`ata_piix`、
+  `BLK_DEV_SR`、`ISO9660_FS` 兜底），不适用于裸机；其他虚拟化平台或物理硬件的
+  支持需要自行补充配置
+- 关闭了全部 `DEBUG_INFO`/DWARF/BTF，不提供 `vmlinux.h`、bpftrace/eBPF CO-RE 类型信息；
+  `-dev` 包仍可编译普通外部内核模块
 - 由于内核对模块签名默认开启（`CONFIG_MODULE_SIG=y`，`CONFIG_MODULE_SIG_ALL=y`），
   树外模块若未使用内核构建证书签名，加载时会提示 taint；`CONFIG_MODULE_SIG_FORCE`
   未启用，不影响加载未签名第三方模块

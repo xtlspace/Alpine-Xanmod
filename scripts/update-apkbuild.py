@@ -15,10 +15,10 @@ def sha512_file(path: pathlib.Path) -> str:
 
 
 def main() -> int:
-    if len(sys.argv) != 8:
+    if len(sys.argv) != 9:
         print(
             "usage: update-apkbuild.py <APKBUILD> <pkgver> <xanmod> "
-            "<tarball> <x64v1.config> <x64v2.config> <x64v3.config>",
+            "<tarball> <trim-patch> <x64v1.config> <x64v2.config> <x64v3.config>",
             file=sys.stderr,
         )
         return 2
@@ -26,13 +26,17 @@ def main() -> int:
     apkbuild = pathlib.Path(sys.argv[1])
     pkgver = sys.argv[2]
     xanmod = sys.argv[3]
-    # The source name in APKBUILD is derived from pkgver/_xanmod.
     tarball = pathlib.Path(sys.argv[4])
+    trim_patch = pathlib.Path(sys.argv[5])
+    configs = [pathlib.Path(p) for p in sys.argv[6:9]]
+
+    # Order must match the source= block in kernel/APKBUILD.
     source_entries = [
         (tarball, f"linux-{pkgver}-xanmod{xanmod}.tar.bz2"),
-        (pathlib.Path(sys.argv[5]), "x64v1.config"),
-        (pathlib.Path(sys.argv[6]), "x64v2.config"),
-        (pathlib.Path(sys.argv[7]), "x64v3.config"),
+        (trim_patch, "xanmod-trim.patch"),
+        (configs[0], "x64v1.config"),
+        (configs[1], "x64v2.config"),
+        (configs[2], "x64v3.config"),
     ]
 
     text = apkbuild.read_text()
@@ -40,8 +44,8 @@ def main() -> int:
     if not old_pkgver_match:
         raise SystemExit("pkgver= line not found in APKBUILD")
 
-    # pkgrel is derived from _xanmod in APKBUILD, so only pkgver/_xanmod and
-    # checksums need updating here.
+    # pkgrel is derived from _xanmod/_pkgrev in APKBUILD, so only pkgver,
+    # _xanmod and checksums need updating here.
     text = re.sub(r"^pkgver=.*$", f"pkgver={pkgver}", text, count=1, flags=re.M)
     text = re.sub(r"^_xanmod=.*$", f"_xanmod={xanmod}", text, count=1, flags=re.M)
 
