@@ -186,6 +186,73 @@ gh workflow run build.yml -f version=7.3.9-xanmod1 -f force=true
 
 ## 在 Alpine 上安装
 
+### 方式一：一键安装脚本（推荐）
+
+脚本位于仓库根目录 `install-xanmod.sh`，会自动：
+
+- 根据 `/proc/cpuinfo` 判定 `x64v3` / `x64v2` / `x64v1`
+- 从 GitHub Pages 的 APKINDEX 解析当前最新版本
+- 下载对应 `linux-xanmod-<level>-<version>.apk`（可加 `--with-dev` 同时装 `-dev`）
+- 以如下方式安装：
+
+```sh
+apk add --upgrade --allow-untrusted ./linux-xanmod-<level>-<version>.apk
+```
+
+- 自动更新 **extlinux**（通过 `update-extlinux` + `default=<level>`）或
+  **GRUB**（通过 `grub-mkconfig` + `GRUB_DEFAULT`），将新内核设为默认启动项
+- 修改 `/etc/update-extlinux.conf`、`/boot/extlinux.conf`、`/etc/default/grub`、
+  `/boot/grub/grub.cfg` 前自动备份为 `*.xanmod-bak.<timestamp>`
+
+在 Alpine 中以 root 执行：
+
+```sh
+wget -O /tmp/install-xanmod.sh \
+  https://raw.githubusercontent.com/xtlspace/Alpine-Xanmod/main/install-xanmod.sh
+sh /tmp/install-xanmod.sh
+# 重启后验证
+reboot
+```
+
+可用参数：
+
+```text
+--level v1|v2|v3      手动指定指令集等级（覆盖自动检测）
+--with-dev            同时下载安装对应 -dev 头文件包
+--version <pkgver>    指定版本（默认从 Pages APKINDEX 获取最新版本）
+--dry-run             只打印检测结果、下载 URL、将执行的命令和引导器计划
+--skip-bootloader     只安装内核，不修改 bootloader（会打印手动配置提示）
+--bootloader MODE     auto（默认）/ extlinux / grub / none
+```
+
+示例：
+
+```sh
+# 预演，不修改系统
+sh /tmp/install-xanmod.sh --dry-run
+
+# 同时安装 -dev 包
+sh /tmp/install-xanmod.sh --with-dev
+
+# 手动指定 v2 并跳过引导器自动更新
+sh /tmp/install-xanmod.sh --level v2 --skip-bootloader
+```
+
+注意：
+
+- `--allow-untrusted` 会跳过 APK 包签名验证，请仅使用可信的 GitHub Pages/Release 文件；
+  脚本始终从 `https://xtlspace.github.io/Alpine-Xanmod` 下载最新 APK
+- `apk` 仍会从本机已配置的 Alpine 仓库解析 `initramfs-generator`、
+  `linux-firmware-any` 等依赖，因此需要可用的 `/etc/apk/repositories`
+- 安装后脚本检查 `/boot/vmlinuz-<level>`、`/boot/initramfs-<level>` 和
+  `/usr/share/kernel/<level>/kernel.release`，并确保引导器默认项指向新内核；
+  重启后 `uname -r` 应显示例如 `7.3.9-xanmod1-x64v3`
+- 若同时检测到 extlinux 和 GRUB，UEFI 系统优先 GRUB，其余优先 extlinux；
+  无法识别引导器时脚本会报错，可先用 `--skip-bootloader` 安装后手动处理
+- 如需回滚引导配置，可使用对应目录下的 `*.xanmod-bak.<timestamp>` 备份文件
+
+### 方式二：配置 APK 仓库后安装
+
 根据 CPU 支持级别选择 `x64v3`、`x64v2` 或 `x64v1`。
 
 ```sh
