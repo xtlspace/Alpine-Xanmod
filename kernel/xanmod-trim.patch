@@ -64,7 +64,7 @@ index d9e7999..0000000
 -    - assets/*dbg*
 -  timeout: 2h
 diff --git a/Documentation/admin-guide/kernel-parameters.txt b/Documentation/admin-guide/kernel-parameters.txt
-index 843ea91..b92d84e 100644
+index 5531092..6a72d63 100644
 --- a/Documentation/admin-guide/kernel-parameters.txt
 +++ b/Documentation/admin-guide/kernel-parameters.txt
 @@ -5095,15 +5095,6 @@ Kernel parameters
@@ -912,7 +912,7 @@ index 49cb5d3..0000000
 -MODULE_DESCRIPTION("Steam Deck extcon driver");
 -MODULE_LICENSE("GPL");
 diff --git a/drivers/hwmon/Kconfig b/drivers/hwmon/Kconfig
-index 3bddc41..fecff86 100644
+index 48000cd..bf6796d 100644
 --- a/drivers/hwmon/Kconfig
 +++ b/drivers/hwmon/Kconfig
 @@ -2247,17 +2247,6 @@ config SENSORS_SCH5636
@@ -1618,7 +1618,7 @@ index a60fa7d..0000000
 -MODULE_DESCRIPTION("Steam Deck EC MFD core driver");
 -MODULE_LICENSE("GPL");
 diff --git a/drivers/pci/quirks.c b/drivers/pci/quirks.c
-index 719f2bb..50fcb66 100644
+index 6a99ccb..96552a5 100644
 --- a/drivers/pci/quirks.c
 +++ b/drivers/pci/quirks.c
 @@ -3782,107 +3782,6 @@ static void quirk_no_bus_reset(struct pci_dev *dev)
@@ -2020,7 +2020,7 @@ index c90ac1d..ce1435c 100644
  
  config SCHED_HRTICK
 diff --git a/kernel/fork.c b/kernel/fork.c
-index 445189b..b203255 100644
+index ce331d2..74131c1 100644
 --- a/kernel/fork.c
 +++ b/kernel/fork.c
 @@ -127,12 +127,6 @@
@@ -2166,7 +2166,7 @@ index 71f7068..082cbf8 100644
  /**
   * zap_special_vma_range - zap all page table entries in a special vma range
 diff --git a/mm/mmap_lock.c b/mm/mmap_lock.c
-index 08eb226..3b15897 100644
+index 435a99b..cdb46e0 100644
 --- a/mm/mmap_lock.c
 +++ b/mm/mmap_lock.c
 @@ -369,7 +369,6 @@ struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm,
@@ -2178,10 +2178,10 @@ index 08eb226..3b15897 100644
  static struct vm_area_struct *lock_next_vma_under_mmap_lock(struct mm_struct *mm,
  							    struct vma_iterator *vmi,
 diff --git a/mm/vmalloc.c b/mm/vmalloc.c
-index a6652dc..aa79958 100644
+index 9e45f3c..4dfdb98 100644
 --- a/mm/vmalloc.c
 +++ b/mm/vmalloc.c
-@@ -3292,7 +3292,6 @@ struct vm_struct *get_vm_area(unsigned long size, unsigned long flags)
+@@ -3300,7 +3300,6 @@ struct vm_struct *get_vm_area(unsigned long size, unsigned long flags)
  				  NUMA_NO_NODE, GFP_KERNEL,
  				  __builtin_return_address(0));
  }
